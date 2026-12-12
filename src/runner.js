@@ -1,6 +1,6 @@
 // runner.js — injected exec runner with timeout + process-tree kill.
 // Zero dependencies; Windows-safe (taskkill /T /F) and POSIX-safe (process group).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const MAX_OUTPUT = 512 * 1024; // cap captured stdout/stderr per stream
 
@@ -50,6 +50,7 @@ export function createRunner({ platform = process.platform } = {}) {
       let timedOut = false;
       let settled = false;
       let timer = null;
+      let watchdog = null;
 
       child.stdout?.on('data', (d) => { stdout += d.toString(); });
       child.stderr?.on('data', (d) => { stderr += d.toString(); });
@@ -57,13 +58,19 @@ export function createRunner({ platform = process.platform } = {}) {
       const killTree = () => {
         if (child.pid == null) return;
         if (platform === 'win32') {
-          // taskkill the whole tree; ignore errors (process may already be gone).
+          // taskkill must resolve the tree while the parent is still alive.
+          // An async taskkill raced with the immediate shell kill below and
+          // orphaned grandchildren, which kept the pipes open forever.
+          // spawnSync keeps the ordering deterministic; the direct child is
+          // then stopped as a fallback if taskkill missed it.
           try {
-            spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+            spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
               stdio: 'ignore',
               windowsHide: true,
-            }).on('error', () => {});
+              timeout: 5000,
+            });
           } catch { /* best effort */ }
+          try { child.kill('SIGKILL'); } catch { /* already exited */ }
         } else {
           try { process.kill(-child.pid, 'SIGKILL'); } catch {
             try { child.kill('SIGKILL'); } catch { /* best effort */ }
@@ -75,6 +82,7 @@ export function createRunner({ platform = process.platform } = {}) {
         if (settled) return;
         settled = true;
         if (timer) clearTimeout(timer);
+        if (watchdog) clearTimeout(watchdog);
         resolve({
           command,
           code,
@@ -91,6 +99,13 @@ export function createRunner({ platform = process.platform } = {}) {
         timer = setTimeout(() => {
           timedOut = true;
           killTree();
+          // A grandchild can keep the shell's stdio pipes open even after the
+          // tree is signalled. Guarantee the caller is released instead of
+          // waiting forever for a 'close' that may never arrive.
+          watchdog = setTimeout(() => {
+            finish(null, null, 'tree-kill did not close child pipes');
+          }, 8000);
+          watchdog.unref?.();
         }, timeoutMs);
       }
 

@@ -1,5 +1,7 @@
 # firstday — clone to first merged PR in 60 seconds
 
+[![ci](https://github.com/shivang-jindal/firstday/actions/workflows/ci.yml/badge.svg)](https://github.com/shivang-jindal/firstday/actions/workflows/ci.yml)
+
 > **The flagship.** One command: environment up, architecture tour, matched issue,
   branch ready, failing test written, draft PR opened.
 > Bundles `ctxc` + `issue-radar` + `snipci` into the moment that actually matters.
@@ -7,6 +9,21 @@
 **Archetype:** CLI (`npx firstday owner/repo`) · **Buzz:** 🔥🔥🔥 · **Overpowered:** 💊💊💊💊💊
 
 ---
+
+## Install
+
+Requires Node.js >= 20. Zero dependencies — nothing to install besides this package.
+
+```bash snipci="skip reason=install"
+npm install -g @shivang-jindal/firstday    # or: npx @shivang-jindal/firstday --help (no install)
+firstday --help
+```
+
+## 60-second demo
+
+```bash snipci="skip reason=demo"
+node src/cli.js <path>
+```
 
 ## The problem
 
