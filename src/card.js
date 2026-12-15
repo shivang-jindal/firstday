@@ -70,7 +70,10 @@ export function formatCard(report, cliInfo = {}) {
   // Contributor experience (dxlint) ------------------------------------------
   if (report.dx) {
     const dx = report.dx;
-    out.push(rail('contributor UX', `${dx.grade ?? '?'} · ${dx.findings.length} finding${dx.findings.length === 1 ? '' : 's'}`));
+    const value = dx.error
+      ? `skipped · ${dx.error}`
+      : `${dx.grade ?? '?'} · ${dx.findings.length} finding${dx.findings.length === 1 ? '' : 's'}`;
+    out.push(rail('contributor UX', value));
   }
 
   // Conventions -------------------------------------------------------------
@@ -110,7 +113,7 @@ export function formatCard(report, cliInfo = {}) {
   }
 
   // Contributor experience detail -------------------------------------------
-  if (report.dx && report.dx.findings.length > 0) {
+  if (report.dx && !report.dx.error && report.dx.findings.length > 0) {
     out.push('Contributor experience gaps (dxlint):');
     for (const f of report.dx.findings.slice(0, 5)) {
       const where = f.path ? ` (${f.path})` : '';

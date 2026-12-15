@@ -1,5 +1,5 @@
 // pipeline.js — orchestrates the staged pipeline (SPEC §3) for local paths.
-// Stages: detect -> verify -> map -> match -> tour (+ state/resume).
+// Stages: detect -> verify -> map -> match -> tour -> dx (+ state/resume).
 // Invariants: never lie about success (no green test => no "ready"), never
 // write outside <root>/.firstday, and only write at all with --apply.
 import path from 'node:path';
@@ -199,40 +199,48 @@ export async function run(root, flags = {}, deps = {}) {
 
   // --- stage 6: dx (advisory, never fails the run) ---------------------------
   // dxlint is a read-only contributor-experience linter; its findings enrich
-  // the card but must never block onboarding.
+  // the card but must never block onboarding or change the exit code.
   if (shouldSkip(prev, 'dx')) {
     dxResult = prev.stages.dx.result ?? null;
     state.stages.dx = { ...prev.stages.dx, skipped: 'resumed' };
   } else if (dxlintCli && exec) {
     const t0 = now();
-    const r = await exec(`"${process.execPath}" "${dxlintCli}" "${root}" --format json`, {
-      cwd: root,
-      timeoutMs: Math.min(timeoutMs, 120_000),
-      env,
-    });
-    if (!r.timedOut && !r.error && (r.code === 0 || r.code === 1)) {
-      try {
-        const parsed = JSON.parse(r.stdout);
-        dxResult = {
-          grade: parsed.grade?.letter ?? null,
-          score: parsed.grade?.score ?? null,
-          findings: (parsed.findings ?? []).map((f) => ({
-            ruleId: f.ruleId,
-            severity: f.severity,
-            message: f.message,
-            path: f.location?.path ?? null,
-          })),
-        };
-        record(state, 'dx', {
-          grade: dxResult.grade,
-          findings: dxResult.findings.length,
-          result: dxResult,
-        }, { now, startedAt: t0 });
-      } catch {
-        warnings.push('dxlint produced unreadable JSON — contributor-experience section skipped');
+    try {
+      const r = await exec(`"${process.execPath}" "${dxlintCli}" "${root}" --format json`, {
+        cwd: root,
+        timeoutMs: Math.min(timeoutMs, 120_000),
+        env,
+      });
+      if (!r.timedOut && !r.error && (r.code === 0 || r.code === 1)) {
+        try {
+          const parsed = JSON.parse(r.stdout);
+          dxResult = {
+            grade: parsed.grade?.letter ?? null,
+            score: parsed.grade?.score ?? null,
+            findings: (parsed.findings ?? []).map((f) => ({
+              ruleId: f.ruleId,
+              severity: f.severity,
+              message: f.message,
+              path: f.location?.path ?? null,
+            })),
+          };
+          record(state, 'dx', {
+            grade: dxResult.grade,
+            findings: dxResult.findings.length,
+            result: dxResult,
+          }, { now, startedAt: t0 });
+        } catch {
+          dxResult = { error: 'dxlint produced unreadable JSON' };
+          recordFailure(state, 'dx', { message: dxResult.error }, { now, startedAt: t0 });
+        }
+      } else {
+        dxResult = { error: r.timedOut ? 'dxlint timed out' : `dxlint failed: ${r.error || `exit ${r.code}`}` };
+        recordFailure(state, 'dx', { message: dxResult.error }, { now, startedAt: t0 });
       }
-    } else {
-      warnings.push(`dxlint failed (${r.timedOut ? 'timeout' : r.error || `exit ${r.code}`}) — contributor-experience section skipped`);
+    } catch (err) {
+      // exec is injectable; a rejecting implementation must not sink the run.
+      dxResult = { error: `dxlint could not run: ${String(err?.message ?? err)}` };
+      recordFailure(state, 'dx', { message: dxResult.error }, { now, startedAt: t0 });
     }
   }
 

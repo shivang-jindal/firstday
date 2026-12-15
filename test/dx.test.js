@@ -37,27 +37,42 @@ test('dx stage records dxlint grade and findings without changing the exit code'
   assert.match(card, /community\/license/);
 });
 
-test('dxlint failure is a warning, not a stage failure', async () => {
+test('dxlint failure is advisory: recorded on the card, exit code unchanged', async () => {
   const root = stageFixture('node-match');
   const report = await run(root, { dryRun: true }, deps((command) => (
     command.includes('dxlint') ? { code: 2, stderr: 'usage error' } : { code: 0 }
   ), { dxlintCli: 'C:/x/dxlint/src/cli.js' }));
 
   assert.equal(report.failure, null);
-  assert.equal(report.dx, null);
-  assert.equal(report.exitCode, EXIT.WARNINGS);
-  assert.ok(report.warnings.some((w) => /dxlint failed/.test(w)));
+  assert.equal(report.exitCode, EXIT.READY, 'an advisory tool must not flip the exit code');
+  assert.match(report.dx.error, /dxlint failed/);
+  assert.equal(report.state.stages.dx.status, 'failed');
+  const card = formatCard(report, { dxlintCli: 'C:/x/dxlint/src/cli.js' });
+  assert.match(card, /contributor UX.*skipped/);
 });
 
-test('unreadable dxlint JSON is a warning, not a crash', async () => {
+test('unreadable dxlint JSON is advisory, not a crash', async () => {
   const root = stageFixture('node-match');
   const report = await run(root, { dryRun: true }, deps((command) => (
     command.includes('dxlint') ? { code: 0, stdout: 'not json' } : { code: 0 }
   ), { dxlintCli: 'C:/x/dxlint/src/cli.js' }));
 
   assert.equal(report.failure, null);
-  assert.equal(report.dx, null);
-  assert.ok(report.warnings.some((w) => /unreadable JSON/.test(w)));
+  assert.equal(report.exitCode, EXIT.READY);
+  assert.match(report.dx.error, /unreadable JSON/);
+});
+
+test('a rejecting exec cannot sink the run', async () => {
+  const root = stageFixture('node-match');
+  const exec = fakeRunner((command) => {
+    if (command.includes('dxlint')) throw new Error('boom');
+    return { code: 0 };
+  });
+  const report = await run(root, { dryRun: true }, {
+    exec, now: frozenClock, env: {}, ctxcCli: null, radarCli: null, dxlintCli: 'C:/x/dxlint/src/cli.js',
+  });
+  assert.equal(report.failure, null);
+  assert.match(report.dx.error, /could not run: boom/);
 });
 
 test('no dxlint CLI means no stage and an honest hint on the card', async () => {

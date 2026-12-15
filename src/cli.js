@@ -26,7 +26,7 @@ Options:
   -h, --help      show this help
   -v, --version   print version
 
-Stages: detect → verify → map → match → tour.
+Stages: detect → verify → map → match → tour → dx.
 firstday only ever writes inside <path>/.firstday/, and only with --apply.
 It never touches git branches, remotes, or your working tree.
 
