@@ -294,3 +294,11 @@ test('detect: output shape always carries value/source/confidence', async () => 
     assert.equal(typeof step.command, 'string');
   }
 });
+
+test('CRLF inputs: Makefile and CI workflow commands never keep a trailing \\r', () => {
+  const mk = ['test:', '\tgo test ./...', 'build:', '\tgo build ./...'].join('\r\n');
+  assert.equal(parseMakeTestTarget(mk), 'go test ./...');
+  const workflow = ['jobs:', '  t:', '    steps:', '      - run: npm test'].join('\r\n');
+  const cmd = detectTestCommand({ names: new Set(), pkg: {}, makefileText: '', workflowTexts: [{ file: 'ci.yml', text: workflow }] });
+  assert.equal(cmd.value, 'npm test');
+});
