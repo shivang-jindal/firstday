@@ -4,7 +4,7 @@
 
 > **The flagship.** One command: environment up, architecture tour, matched issue,
   branch ready, failing test written, draft PR opened.
-> Bundles `ctxc` + `issue-radar` + `snipci` into the moment that actually matters.
+> Bundles `ctxc` + `issue-radar` + `dxlint` + `snipci` into the moment that actually matters.
 
 **Archetype:** CLI (`npx firstday owner/repo`) · **Buzz:** 🔥🔥🔥 · **Overpowered:** 💊💊💊💊💊
 

@@ -21,7 +21,7 @@ export const EXIT = {
 /**
  * run(root, flags, deps) -> report
  * flags = { dryRun, apply, resume, json, noVerify, timeoutMs }
- * deps  = { exec, now, env, ctxcCli, radarCli }
+ * deps  = { exec, now, env, ctxcCli, radarCli, dxlintCli }
  */
 export async function run(root, flags = {}, deps = {}) {
   const {
@@ -30,6 +30,7 @@ export async function run(root, flags = {}, deps = {}) {
     env = process.env,
     ctxcCli = null,
     radarCli = null,
+    dxlintCli = null,
   } = deps;
   const apply = Boolean(flags.apply) && !flags.dryRun;
   const timeoutMs = flags.timeoutMs ?? 600_000;
@@ -50,6 +51,7 @@ export async function run(root, flags = {}, deps = {}) {
   let mapResult = null;
   let matchResult = null;
   let tourResult = null;
+  let dxResult = null;
 
   // --- stage 1: detect ------------------------------------------------------
   if (shouldSkip(prev, 'detect') && plan) {
@@ -195,6 +197,45 @@ export async function run(root, flags = {}, deps = {}) {
     }
   }
 
+  // --- stage 6: dx (advisory, never fails the run) ---------------------------
+  // dxlint is a read-only contributor-experience linter; its findings enrich
+  // the card but must never block onboarding.
+  if (shouldSkip(prev, 'dx')) {
+    dxResult = prev.stages.dx.result ?? null;
+    state.stages.dx = { ...prev.stages.dx, skipped: 'resumed' };
+  } else if (dxlintCli && exec) {
+    const t0 = now();
+    const r = await exec(`"${process.execPath}" "${dxlintCli}" "${root}" --format json`, {
+      cwd: root,
+      timeoutMs: Math.min(timeoutMs, 120_000),
+      env,
+    });
+    if (!r.timedOut && !r.error && (r.code === 0 || r.code === 1)) {
+      try {
+        const parsed = JSON.parse(r.stdout);
+        dxResult = {
+          grade: parsed.grade?.letter ?? null,
+          score: parsed.grade?.score ?? null,
+          findings: (parsed.findings ?? []).map((f) => ({
+            ruleId: f.ruleId,
+            severity: f.severity,
+            message: f.message,
+            path: f.location?.path ?? null,
+          })),
+        };
+        record(state, 'dx', {
+          grade: dxResult.grade,
+          findings: dxResult.findings.length,
+          result: dxResult,
+        }, { now, startedAt: t0 });
+      } catch {
+        warnings.push('dxlint produced unreadable JSON — contributor-experience section skipped');
+      }
+    } else {
+      warnings.push(`dxlint failed (${r.timedOut ? 'timeout' : r.error || `exit ${r.code}`}) — contributor-experience section skipped`);
+    }
+  }
+
   return finish();
 
   function finish() {
@@ -211,6 +252,7 @@ export async function run(root, flags = {}, deps = {}) {
       map: mapResult,
       match: matchResult,
       tour: tourResult,
+      dx: dxResult,
       warnings,
       failure: failed ? failure : null,
       written: [],

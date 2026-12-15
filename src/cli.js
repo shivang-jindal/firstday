@@ -117,11 +117,14 @@ export async function main(argv, deps = {}) {
   const radarCli = deps.radarCli ?? process.env.FIRSTDAY_RADAR_CLI ?? await firstExisting([
     resolveSiblingCli('issue-radar'),
   ]);
+  const dxlintCli = deps.dxlintCli ?? process.env.FIRSTDAY_DXLINT_CLI ?? await firstExisting([
+    resolveSiblingCli('dxlint'),
+  ]);
 
   const exec = deps.exec ?? createRunner();
   const now = deps.now ?? (() => Date.now());
 
-  let report = await run(root, flags, { exec, now, env: deps.env ?? process.env, ctxcCli, radarCli });
+  let report = await run(root, flags, { exec, now, env: deps.env ?? process.env, ctxcCli, radarCli, dxlintCli });
   // Persist on failure too: a failed stage is resumable, so the ok stages that
   // ran before it must survive on disk (--resume must not redo them).
   if (flags.apply) {
@@ -132,7 +135,7 @@ export async function main(argv, deps = {}) {
     write(`${JSON.stringify(serialize(report), null, 2)}\n`);
     return report.exitCode;
   }
-  write(formatCard(report, { ctxcCli, radarCli }));
+  write(formatCard(report, { ctxcCli, radarCli, dxlintCli }));
   return report.exitCode;
 }
 
@@ -147,13 +150,14 @@ function serialize(report) {
       ? { source: report.match.source, issue: report.match.issue, note: report.match.note }
       : null,
     tour: report.tour ? { steps: report.tour.steps, touched: report.tour.touched, via: report.tour.via } : null,
+    dx: report.dx ?? null,
     warnings: report.warnings,
     failure: report.failure,
     written: report.written,
   };
 }
 
-const STAGE_ORDER = ['detect', 'verify', 'map', 'match', 'tour'];
+const STAGE_ORDER = ['detect', 'verify', 'map', 'match', 'tour', 'dx'];
 
 function fmtMs(ms) {
   if (ms == null) return '—';

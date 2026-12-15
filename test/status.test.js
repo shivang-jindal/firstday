@@ -26,6 +26,7 @@ function deps(extra = {}) {
     env: {},
     ctxcCli: '',
     radarCli: '',
+    dxlintCli: '',
     ...extra,
   };
 }
