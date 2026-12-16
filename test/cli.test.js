@@ -27,6 +27,7 @@ function deps(extra = {}) {
     env: {},
     ctxcCli: '', // disable vault sibling integration
     radarCli: '',
+    dxlintCli: '',
     ...extra,
   };
 }

@@ -4,7 +4,7 @@
 
 > **The flagship.** One command: environment up, architecture tour, matched issue,
   branch ready, failing test written, draft PR opened.
-> Bundles `ctxc` + `issue-radar` + `snipci` into the moment that actually matters.
+> Bundles `ctxc` + `issue-radar` + `dxlint` + `snipci` into the moment that actually matters.
 
 **Archetype:** CLI (`npx firstday owner/repo`) · **Buzz:** 🔥🔥🔥 · **Overpowered:** 💊💊💊💊💊
 
@@ -171,12 +171,12 @@ node src/cli.js <path> --apply --provision local  # force the host toolchain
 node src/cli.js <path> --apply --editor vscode   # open the editor when ready
 node src/cli.js status <path>   # read-only stage table for a previous run
 node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
-node --test test/               # 185 tests
+node --test test/               # 191 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 185 passing tests:**
+**Shipped, covered by 191 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),

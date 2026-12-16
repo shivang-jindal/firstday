@@ -82,6 +82,15 @@ export function formatCard(report, cliInfo = {}) {
   }
   out.push(rail('tour', tourVal));
 
+  // Contributor experience (dxlint) ------------------------------------------
+  if (report.dx) {
+    const dx = report.dx;
+    const value = dx.error
+      ? `skipped · ${dx.error}`
+      : `${dx.grade ?? '?'} · ${dx.findings.length} finding${dx.findings.length === 1 ? '' : 's'}`;
+    out.push(rail('contributor UX', value));
+  }
+
   // Conventions -------------------------------------------------------------
   const conv = conventionsLine(report);
   out.push(rail('conventions', conv));
@@ -115,6 +124,17 @@ export function formatCard(report, cliInfo = {}) {
       out.push(`  ${i}. ${loc}  — ${s.role}`);
       i += 1;
     }
+    out.push('');
+  }
+
+  // Contributor experience detail -------------------------------------------
+  if (report.dx && !report.dx.error && report.dx.findings.length > 0) {
+    out.push('Contributor experience gaps (dxlint):');
+    for (const f of report.dx.findings.slice(0, 5)) {
+      const where = f.path ? ` (${f.path})` : '';
+      out.push(`  · [${f.severity}] ${f.ruleId}: ${truncate(f.message, 70)}${where}`);
+    }
+    if (report.dx.findings.length > 5) out.push(`  · …and ${report.dx.findings.length - 5} more (run dxlint ${report.root})`);
     out.push('');
   }
 
@@ -158,6 +178,7 @@ export function formatCard(report, cliInfo = {}) {
   // Any unavailable (null or empty-string override) integration gets the hint.
   if (!cliInfo.ctxcCli) out.push('  · ctxc not found (../../ctxc) — map is heuristic; install ctxc for deeper maps');
   if (!cliInfo.radarCli) out.push('  · issue-radar not found (../../issue-radar) — match is a static scan');
+  if (cliInfo.dxlintCli === null) out.push('  · dxlint not found (../../dxlint) — contributor-experience checks skipped');
   out.push('');
   return `${out.join('\n')}\n`;
 }

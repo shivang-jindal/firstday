@@ -41,7 +41,7 @@ Options:
   -h, --help      show this help
   -v, --version   print version
 
-Stages: detect → verify → map → match → tour.
+Stages: detect → verify → map → match → tour → dx.
 firstday only ever writes inside <path>/.firstday/, and only with --apply.
 It never touches git branches, remotes, or your working tree.
 
@@ -166,10 +166,13 @@ export async function main(argv, deps = {}) {
   const radarCli = deps.radarCli ?? process.env.FIRSTDAY_RADAR_CLI ?? await firstExisting([
     resolveSiblingCli('issue-radar'),
   ]);
+  const dxlintCli = deps.dxlintCli ?? process.env.FIRSTDAY_DXLINT_CLI ?? await firstExisting([
+    resolveSiblingCli('dxlint'),
+  ]);
 
   const now = deps.now ?? (() => Date.now());
 
-  let report = await run(root, flags, { exec, now, env, ctxcCli, radarCli });
+  let report = await run(root, flags, { exec, now, env: deps.env ?? process.env, ctxcCli, radarCli, dxlintCli });
   report.remote = target.remote;
   if (target.remote) report.state.repo = target.remote.slug;
   // Persist on failure too: a failed stage is resumable, so the ok stages that
@@ -197,7 +200,7 @@ export async function main(argv, deps = {}) {
     write(`${JSON.stringify(serialize(report), null, 2)}\n`);
     return report.exitCode;
   }
-  write(formatCard(report, { ctxcCli, radarCli }));
+  write(formatCard(report, { ctxcCli, radarCli, dxlintCli }));
   return report.exitCode;
 }
 
@@ -213,6 +216,7 @@ function serialize(report) {
       ? { source: report.match.source, issue: report.match.issue, note: report.match.note }
       : null,
     tour: report.tour ? { steps: report.tour.steps, touched: report.tour.touched, via: report.tour.via } : null,
+    dx: report.dx ?? null,
     tourSkipped: report.tourSkipped ?? false,
     editor: report.editor ?? null,
     warnings: report.warnings,
@@ -221,7 +225,7 @@ function serialize(report) {
   };
 }
 
-const STAGE_ORDER = ['detect', 'provision', 'verify', 'map', 'match', 'tour'];
+const STAGE_ORDER = ['detect', 'provision', 'verify', 'map', 'match', 'tour', 'dx'];
 
 function fmtMs(ms) {
   if (ms == null) return '—';
