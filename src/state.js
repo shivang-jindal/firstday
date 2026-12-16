@@ -26,6 +26,17 @@ export function recordFailure(state, stage, fields, { now = () => Date.now(), st
   return state.stages[stage];
 }
 
+/**
+ * recordSkipped(state, stage, fields, { now, startedAt }) — a deliberately
+ * skipped stage (dry-run, --no-tour, ...). Status "skipped" is NOT "ok", so
+ * --resume never treats it as done.
+ */
+export function recordSkipped(state, stage, fields, { now = () => Date.now(), startedAt } = {}) {
+  const ms = typeof startedAt === 'number' ? now() - startedAt : fields.ms ?? 0;
+  state.stages[stage] = { status: 'skipped', ...fields, ms, at: isoAt(now) };
+  return state.stages[stage];
+}
+
 function isoAt(now) {
   try {
     return new Date(now()).toISOString();

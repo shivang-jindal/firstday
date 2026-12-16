@@ -161,17 +161,22 @@ Zero runtime dependencies - Node >= 20 only. No `npm install`, no lockfile.
 # run from the firstday directory
 node src/cli.js --help
 node src/cli.js <path>          # dry-run: plan + handoff card, writes nothing
+node src/cli.js owner/repo      # clone into ~/.cache/firstday/repos, then run there
 node src/cli.js <path> --apply  # writes <path>/.firstday/ (state.json, TOUR.md, plan.json)
 node src/cli.js <path> --json   # machine-readable report
 node src/cli.js <path> --resume # skip stages recorded ok; rerun the failed one
+node src/cli.js <path> --issue 42        # skip matching; use issue 42
+node src/cli.js <path> --no-tour        # no tour stage, no TOUR.md
+node src/cli.js <path> --apply --provision local  # force the host toolchain
+node src/cli.js <path> --apply --editor vscode   # open the editor when ready
 node src/cli.js status <path>   # read-only stage table for a previous run
 node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
-node --test test/               # 153 tests
+node --test test/               # 191 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 153 passing tests:**
+**Shipped, covered by 191 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),
@@ -207,8 +212,23 @@ node --test test/               # 153 tests
 - **`clean <path>`**: removes exactly what `--apply` created (`<path>/.firstday/`)
   and nothing else - the inverse property is asserted by tree fingerprints;
   `--json` reports whether anything was removed
+- **Remote input**: `owner/repo` and GitHub URL forms are parsed strictly
+  (GitLab URLs, bare names, extra segments are rejected, never guessed) and
+  cloned into a managed cache with `git clone --depth 1`; an existing clone is
+  reused, a non-clone cache path is refused rather than overwritten, and clone
+  failures report git's own stderr
+- **Flags**: `--issue <n>` skips matching and uses the requested issue without
+  inventing metadata; `--no-tour` removes the tour stage and `TOUR.md`
+  entirely; `--editor vscode|cursor|zed|jetbrains|none` opens the editor only
+  after a successful `--apply` (a dry-run prints the exact command instead)
+- **Provision ladder**: `--provision auto|devcontainer|nix|mise|asdf|local`
+  probes each rung with a read-only `--version`, prepares the first that works
+  (`devcontainer up`, `nix develop`, `mise/asdf install`) and runs install +
+  tests *inside* it; a dry-run only reports the planned ladder, a failed rung
+  falls through in auto mode but is fatal when explicitly requested, and the
+  chosen strategy is persisted so `--resume` reconstructs the environment
 
 **Deferred (v1+, documented, not silently dropped):** the mutation half (fresh
 clone/worktree, branch + scaffold + first commit), the `adapters`/`onboard`
-subcommands, LLM tour narration (v0 is fully
-deterministic and model-optional), and remote-repo (URL) input.
+subcommands, the codespace rung (it creates remote, billable resources), and
+LLM tour narration (v0 is fully deterministic and model-optional).

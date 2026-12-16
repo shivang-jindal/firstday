@@ -10,13 +10,20 @@ import { createRunner } from './runner.js';
 import { resolveSiblingCli } from './map.js';
 import { formatCard } from './card.js';
 import { loadState } from './state.js';
+import { defaultCacheDir, resolveTarget } from './target.js';
+import { EDITOR_NAMES, editorCommand, openEditor } from './editor.js';
+import { STRATEGIES } from './provision.js';
 
 const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 
 Usage:
-  firstday <path> [options]
+  firstday <path|owner/repo|github-url> [options]
   firstday status <path> [--json]   show a previous run's stage table (read-only)
   firstday clean <path> [--json]    remove <path>/.firstday (only what --apply wrote)
+
+Remote inputs are cloned into ~/.cache/firstday/repos/<owner>/<repo>
+(override with FIRSTDAY_CACHE_DIR); an existing clone is reused, and your own
+checkout is never touched. A local directory always wins over remote parsing.
 
 Options:
   --dry-run       show the plan and handoff card, change nothing (default)
@@ -24,6 +31,12 @@ Options:
   --resume        continue a previous run; ok stages are not redone
   --json          machine-readable output (plan/state/report on stdout)
   --no-verify     skip running tests; the card will say environment UNVERIFIED
+  --provision <s> provisioning ladder: ${STRATEGIES.join('|')}
+                  (default auto; a dry-run never executes a rung)
+  --issue <n>     skip matching; treat issue n as the candidate
+  --no-tour       skip tour generation (no TOUR.md, no tour stage)
+  --editor <name> open the editor after a successful --apply
+                  (vscode|cursor|zed|jetbrains|none)
   --timeout <s>   per-stage timeout budget in seconds (default 600)
   -h, --help      show this help
   -v, --version   print version
@@ -46,6 +59,10 @@ function parseArgs(argv) {
     resume: false,
     json: false,
     noVerify: false,
+    noTour: false,
+    issue: null,
+    editor: null,
+    provision: 'auto',
     help: false,
     version: false,
     timeoutMs: 600_000,
@@ -60,7 +77,24 @@ function parseArgs(argv) {
     else if (a === '--resume') flags.resume = true;
     else if (a === '--json') flags.json = true;
     else if (a === '--no-verify') flags.noVerify = true;
-    else if (a === '--timeout') {
+    else if (a === '--no-tour') flags.noTour = true;
+    else if (a === '--provision') {
+      const v = argv[++i];
+      if (!STRATEGIES.includes(v)) {
+        return { error: `--provision must be one of: ${STRATEGIES.join(', ')}` };
+      }
+      flags.provision = v;
+    } else if (a === '--issue') {
+      const v = argv[++i];
+      if (!/^\d+$/.test(v ?? '') || Number(v) <= 0) return { error: '--issue requires a positive issue number' };
+      flags.issue = Number(v);
+    } else if (a === '--editor') {
+      const v = argv[++i];
+      if (!EDITOR_NAMES.includes(v)) {
+        return { error: `--editor must be one of: ${EDITOR_NAMES.join(', ')}` };
+      }
+      flags.editor = v;
+    } else if (a === '--timeout') {
       const v = Number(argv[++i]);
       if (!Number.isFinite(v) || v <= 0) return { error: '--timeout requires a positive number of seconds' };
       flags.timeoutMs = v * 1000;
@@ -108,12 +142,22 @@ export async function main(argv, deps = {}) {
     return EXIT.USAGE;
   }
 
-  const root = path.resolve(positional[0]);
-  const st = await statOrNull(root);
-  if (!st || !st.isDirectory()) {
-    writeErr(`firstday: not a directory: ${root}\n`);
-    return EXIT.USAGE;
+  const exec = deps.exec ?? createRunner();
+  const env = deps.env ?? process.env;
+
+  // Local path or remote repo: a remote is cloned into the managed cache
+  // first (existing clone reused), so every later stage only ever sees a
+  // directory and the user's own checkout stays untouched.
+  const target = await resolveTarget(positional[0], {
+    exec,
+    cacheDir: deps.cacheDir ?? defaultCacheDir(env),
+    timeoutMs: 120_000,
+  });
+  if (!target.ok) {
+    writeErr(`firstday: ${target.error}\n${target.kind === 'usage' ? 'Try "firstday --help".\n' : ''}`);
+    return target.kind === 'usage' ? EXIT.USAGE : EXIT.STAGE_FAILURE;
   }
+  const root = target.root;
 
   // Integration CLIs: env override > sibling vault project.
   const ctxcCli = deps.ctxcCli ?? process.env.FIRSTDAY_CTXC_CLI ?? await firstExisting([
@@ -126,14 +170,30 @@ export async function main(argv, deps = {}) {
     resolveSiblingCli('dxlint'),
   ]);
 
-  const exec = deps.exec ?? createRunner();
   const now = deps.now ?? (() => Date.now());
 
   let report = await run(root, flags, { exec, now, env: deps.env ?? process.env, ctxcCli, radarCli, dxlintCli });
+  report.remote = target.remote;
+  if (target.remote) report.state.repo = target.remote.slug;
   // Persist on failure too: a failed stage is resumable, so the ok stages that
   // ran before it must survive on disk (--resume must not redo them).
   if (flags.apply) {
     report = await persist(report);
+  }
+
+  // Ready stage: open the editor only when it is safe (apply, no failure).
+  // A dry-run reports the command it would run; a failed run opens nothing.
+  if (flags.editor) {
+    report.editor = flags.apply && !report.failure
+      ? await openEditor(flags.editor, root, { exec, timeoutMs: 30_000 })
+      : {
+          name: flags.editor,
+          command: editorCommand(flags.editor, root),
+          opened: false,
+          code: null,
+          error: null,
+          skipped: flags.apply ? 'stage failed' : 'dry-run',
+        };
   }
 
   if (flags.json) {
@@ -149,6 +209,7 @@ function serialize(report) {
     exitCode: report.exitCode,
     mode: report.mode,
     root: report.root,
+    remote: report.remote ?? null,
     needsInput: report.needsInput,
     stages: report.state.stages,
     match: report.match
@@ -156,13 +217,15 @@ function serialize(report) {
       : null,
     tour: report.tour ? { steps: report.tour.steps, touched: report.tour.touched, via: report.tour.via } : null,
     dx: report.dx ?? null,
+    tourSkipped: report.tourSkipped ?? false,
+    editor: report.editor ?? null,
     warnings: report.warnings,
     failure: report.failure,
     written: report.written,
   };
 }
 
-const STAGE_ORDER = ['detect', 'verify', 'map', 'match', 'tour', 'dx'];
+const STAGE_ORDER = ['detect', 'provision', 'verify', 'map', 'match', 'tour', 'dx'];
 
 function fmtMs(ms) {
   if (ms == null) return '—';
