@@ -48,7 +48,9 @@ export function detectPythonEnv(names, pyprojectText) {
 }
 
 export function parseMakeTestTarget(makefileText) {
-  const lines = makefileText.split('\n');
+  // CRLF checkouts (Windows without core.autocrlf=lf) must not leak a
+  // trailing \r into the detected command.
+  const lines = makefileText.split(/\r?\n/);
   let inTest = false;
   const recipe = [];
   for (const line of lines) {
@@ -87,7 +89,7 @@ export function detectTestCommand({ names, pkg, makefileText, workflowTexts, pyp
     return { value: 'python -m pytest', source: `${marker} (pytest configured)`, confidence: 'high', kind: 'native' };
   }
   for (const { file, text } of workflowTexts) {
-    const testRun = text.split('\n').find((l) => /run:.*\btest\b/.test(l));
+    const testRun = text.split(/\r?\n/).find((l) => /run:.*\btest\b/.test(l));
     if (testRun) {
       const cmd = testRun.replace(/^\s*(?:-\s*)?run:\s*/, '').trim();
       return { value: cmd, source: `CI workflow ${file}`, confidence: 'medium', kind: 'ci' };
