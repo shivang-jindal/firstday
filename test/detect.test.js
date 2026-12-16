@@ -123,6 +123,61 @@ test('detectTestCommand: no command is low confidence with honest reasons', () =
   assert.deepEqual(bare, { value: null, source: 'no test command detected', confidence: 'low', kind: 'none' });
 });
 
+test('detectTestCommand: go.mod and Cargo.toml drive their canonical runners', () => {
+  const go = detectTestCommand({ names: set('go.mod'), pkg: null, makefileText: null, workflowTexts: [] });
+  assert.deepEqual(go, {
+    value: 'go test ./...',
+    source: 'go.mod (canonical go runner)',
+    confidence: 'high',
+    kind: 'native',
+  });
+  const rust = detectTestCommand({ names: set('Cargo.toml'), pkg: null, makefileText: null, workflowTexts: [] });
+  assert.deepEqual(rust, {
+    value: 'cargo test',
+    source: 'Cargo.toml (canonical cargo runner)',
+    confidence: 'high',
+    kind: 'native',
+  });
+});
+
+test('detectTestCommand: python needs an explicit pytest marker', () => {
+  const base = { names: set('pyproject.toml'), pkg: null, makefileText: null, workflowTexts: [] };
+  assert.equal(detectTestCommand(base).kind, 'none', 'a bare pyproject is not evidence pytest is installed');
+
+  const ini = detectTestCommand({ ...base, names: set('pytest.ini') });
+  assert.equal(ini.value, 'python -m pytest');
+  assert.equal(ini.source, 'pytest.ini (pytest configured)');
+
+  const conf = detectTestCommand({ ...base, names: set('conftest.py') });
+  assert.equal(conf.source, 'conftest.py (pytest configured)');
+
+  const pyproject = detectTestCommand({
+    ...base,
+    pyprojectText: '[tool.pytest.ini_options]\naddopts = "-q"',
+  });
+  assert.equal(pyproject.value, 'python -m pytest');
+  assert.equal(pyproject.source, 'pyproject.toml [tool.pytest] (pytest configured)');
+  assert.equal(pyproject.confidence, 'high');
+});
+
+test('detectTestCommand: package.json script and Makefile still beat native runners', () => {
+  const script = detectTestCommand({
+    names: set('package.json', 'go.mod'),
+    pkg: { scripts: { test: 'vitest run' } },
+    makefileText: null,
+    workflowTexts: [],
+  });
+  assert.equal(script.kind, 'script');
+  const make = detectTestCommand({
+    names: set('go.mod'),
+    pkg: null,
+    makefileText: 'test:\n\tgo vet ./...',
+    workflowTexts: [],
+  });
+  assert.equal(make.kind, 'make');
+  assert.equal(make.value, 'go vet ./...');
+});
+
 // --- detectMonorepo ----------------------------------------------------------
 
 test('detectMonorepo: marker files, package.json workspaces, and none', () => {
@@ -236,13 +291,16 @@ test('detect(python-marker): uv env high, python primary, no test command asked'
   assert.deepEqual(needsInput.map((n) => n.key), ['test.command']);
 });
 
-test('detect(rust): Cargo.toml + no test command', async () => {
+test('detect(rust): Cargo.toml drives the canonical cargo test runner', async () => {
   const { plan, needsInput } = await detect(fixturePath('rust'));
   assert.equal(plan.rust.value, true);
   assert.equal(plan.rust.source, 'Cargo.toml');
   assert.equal(plan.languages.value.primary, 'rust');
-  assert.equal(plan.test.kind, 'none');
-  assert.deepEqual(needsInput.map((n) => n.key), ['test.command']);
+  assert.equal(plan.test.value, 'cargo test');
+  assert.equal(plan.test.kind, 'native');
+  assert.equal(plan.test.confidence, 'high');
+  assert.deepEqual(plan.steps, [{ stage: 'test', command: 'cargo test' }]);
+  assert.deepEqual(needsInput, []);
 });
 
 test('detect(devcontainer): devcontainer + nix lead the provision ladder', async () => {

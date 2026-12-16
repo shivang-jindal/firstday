@@ -165,17 +165,19 @@ node src/cli.js <path> --apply  # writes <path>/.firstday/ (state.json, TOUR.md,
 node src/cli.js <path> --json   # machine-readable report
 node src/cli.js <path> --resume # skip stages recorded ok; rerun the failed one
 node src/cli.js status <path>   # read-only stage table for a previous run
-node --test test/               # 139 tests
+node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
+node --test test/               # 146 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 139 passing tests:**
+**Shipped, covered by 146 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),
   Python env (uv/poetry/pip), test command (package.json script > Makefile >
-  CI workflow), languages, monorepo, devcontainer/nix, tool versions; anything
+  native Go/Rust runner > explicit pytest config > CI workflow), languages,
+  monorepo, devcontainer/nix, tool versions; anything
   below `high` confidence becomes a `needsInput` question, never a guess
 - **Verify**: runs the real install + test through an injected runner -
   `FIRSTDAY_VERIFY=1` in the environment, one retry for flaky detection
@@ -202,6 +204,9 @@ node --test test/               # 139 tests
   `.firstday/state.json` - per-stage status, duration, and timestamp; a failed
   stage prints the exact `--resume` command; no state at all is an honest
   exit 3, never a fresh run
+- **`clean <path>`**: removes exactly what `--apply` created (`<path>/.firstday/`)
+  and nothing else - the inverse property is asserted by tree fingerprints;
+  `--json` reports whether anything was removed
 
 **Deferred (v1+, documented, not silently dropped):** the mutation half (fresh
 clone/worktree, branch + scaffold + first commit), the `adapters`/`onboard`
