@@ -109,6 +109,13 @@ Warm caches matter: keep a content-addressed cache of built devcontainer
 images keyed by (base image digest, lockfile hash) so the second `firstday` run
 on the same ecosystem is near-instant.
 
+Implemented rungs so far: devcontainer, nix, mise/asdf, local. The codespace
+rung is deferred because it creates remote, billable resources; it will only
+ever run on explicit opt-in. Dry-runs never execute a rung — they record the
+planned ladder. A rung that fails falls through in `auto` mode and is fatal
+when requested explicitly, and the chosen strategy is persisted so `--resume`
+reconstructs the environment (the wrap function is rebuilt, not serialized).
+
 ### 3.3 Verify
 
 Run the repo's own documented test path:

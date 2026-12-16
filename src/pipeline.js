@@ -8,8 +8,9 @@ import { verify } from './verify.js';
 import { map as mapStage, resolveSiblingCli } from './map.js';
 import { match as matchStage } from './match.js';
 import { buildTour } from './tour.js';
-import { createState, loadState, record, recordFailure, saveState, shouldSkip } from './state.js';
+import { createState, loadState, record, recordFailure, recordSkipped, saveState, shouldSkip } from './state.js';
 import { createConfinedWriter } from './fsx.js';
+import { plannedLadder, provision, wrapFor } from './provision.js';
 
 export const EXIT = {
   READY: 0,
@@ -76,13 +77,71 @@ export async function run(root, flags = {}, deps = {}) {
     }
   }
 
-  // --- stage 2: verify ------------------------------------------------------
+  // --- stage 2: provision ---------------------------------------------------
+  // The ladder only executes when something can actually change (--apply);
+  // a dry-run records what it would try. --resume reconstructs wrap() from
+  // the recorded strategy because functions are not serializable.
+  let provisionResult = null;
+  if (shouldSkip(prev, 'provision')) {
+    const rec = prev.stages.provision;
+    provisionResult = {
+      strategy: rec.strategy ?? 'local',
+      wrap: wrapFor(rec.strategy ?? 'local', root),
+      resumed: true,
+    };
+    state.stages.provision = { ...rec, skipped: 'resumed' };
+  } else if (apply) {
+    const t0 = now();
+    provisionResult = await provision(root, plan, {
+      strategy: flags.provision ?? 'auto',
+      exec, timeoutMs, env, now,
+    });
+    if (!provisionResult.ok) {
+      recordFailure(state, 'provision', {
+        requested: provisionResult.requested,
+        attempted: provisionResult.attempted,
+        error: provisionResult.error,
+      }, { now, startedAt: t0 });
+      failure.stage = 'provision';
+      failure.message = provisionResult.error;
+      return finish();
+    }
+    record(state, 'provision', {
+      strategy: provisionResult.strategy,
+      requested: provisionResult.requested,
+      attempted: provisionResult.attempted,
+      note: provisionResult.note,
+    }, { now, startedAt: t0 });
+  } else {
+    const t0 = now();
+    recordSkipped(state, 'provision', {
+      skipped: 'dry-run',
+      planned: plannedLadder(plan),
+    }, { now, startedAt: t0 });
+  }
+
+  // Install + tests must run inside the provisioned environment; the display
+  // form keeps the reproduce line exactly what was executed.
+  const verifyExec = provisionResult
+    ? (cmd, opts) => exec(provisionResult.wrap(cmd), opts)
+    : exec;
+  const verifyDisplay = provisionResult
+    ? (cmd) => provisionResult.wrap(cmd)
+    : undefined;
+
+  // --- stage 3: verify ------------------------------------------------------
   if (shouldSkip(prev, 'verify')) {
     verifyResult = prev.stages.verify.result ?? null;
     state.stages.verify = { ...prev.stages.verify, skipped: 'resumed' };
   } else {
     const t0 = now(); // pre-stage clock — capturing it at record() time made every duration ~0
-    verifyResult = await verify(root, plan, { exec, timeoutMs, skip: flags.noVerify, now });
+    verifyResult = await verify(root, plan, {
+      exec: verifyExec,
+      timeoutMs,
+      skip: flags.noVerify,
+      now,
+      display: verifyDisplay,
+    });
     if (verifyResult.status === 'ok' || verifyResult.status === 'skipped' || verifyResult.status === 'no-command') {
       record(state, 'verify', {
         tests: verifyResult.status === 'ok' ? 'green' : verifyResult.status,

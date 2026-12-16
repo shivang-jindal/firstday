@@ -6,6 +6,7 @@ All notable changes to `firstday` are documented here. Format: Keep a Changelog;
 
 ### Added
 
+- Provision ladder execution (`--provision auto|devcontainer|nix|mise|asdf|local`): probes each rung, prepares the first available environment and runs install/tests inside it; dry-runs report the planned ladder, explicit failures are fatal, and `--resume` reconstructs the recorded environment.
 - Flags: `--issue <n>` (skip matching, use the requested issue), `--no-tour` (skip tour generation and `TOUR.md`), and `--editor vscode|cursor|zed|jetbrains|none` (open the editor after a successful `--apply`; a dry-run only prints the command).
 - Remote repo input: `firstday owner/repo`, `https://github.com/owner/repo` and `git@github.com:owner/repo.git` clone into `~/.cache/firstday/repos/<owner>/<repo>` (`FIRSTDAY_CACHE_DIR` overrides) and reuse an existing clone; a local directory always wins, and the user's own checkout is never touched.
 - `firstday clean <path> [--json]`: removes exactly what `--apply` created (`<path>/.firstday/`), the inverse of creation per SPEC §6. Reports whether anything was removed.

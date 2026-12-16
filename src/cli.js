@@ -12,6 +12,7 @@ import { formatCard } from './card.js';
 import { loadState } from './state.js';
 import { defaultCacheDir, resolveTarget } from './target.js';
 import { EDITOR_NAMES, editorCommand, openEditor } from './editor.js';
+import { STRATEGIES } from './provision.js';
 
 const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 
@@ -30,6 +31,8 @@ Options:
   --resume        continue a previous run; ok stages are not redone
   --json          machine-readable output (plan/state/report on stdout)
   --no-verify     skip running tests; the card will say environment UNVERIFIED
+  --provision <s> provisioning ladder: ${STRATEGIES.join('|')}
+                  (default auto; a dry-run never executes a rung)
   --issue <n>     skip matching; treat issue n as the candidate
   --no-tour       skip tour generation (no TOUR.md, no tour stage)
   --editor <name> open the editor after a successful --apply
@@ -59,6 +62,7 @@ function parseArgs(argv) {
     noTour: false,
     issue: null,
     editor: null,
+    provision: 'auto',
     help: false,
     version: false,
     timeoutMs: 600_000,
@@ -74,7 +78,13 @@ function parseArgs(argv) {
     else if (a === '--json') flags.json = true;
     else if (a === '--no-verify') flags.noVerify = true;
     else if (a === '--no-tour') flags.noTour = true;
-    else if (a === '--issue') {
+    else if (a === '--provision') {
+      const v = argv[++i];
+      if (!STRATEGIES.includes(v)) {
+        return { error: `--provision must be one of: ${STRATEGIES.join(', ')}` };
+      }
+      flags.provision = v;
+    } else if (a === '--issue') {
       const v = argv[++i];
       if (!/^\d+$/.test(v ?? '') || Number(v) <= 0) return { error: '--issue requires a positive issue number' };
       flags.issue = Number(v);
@@ -211,7 +221,7 @@ function serialize(report) {
   };
 }
 
-const STAGE_ORDER = ['detect', 'verify', 'map', 'match', 'tour'];
+const STAGE_ORDER = ['detect', 'provision', 'verify', 'map', 'match', 'tour'];
 
 function fmtMs(ms) {
   if (ms == null) return '—';

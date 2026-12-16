@@ -76,9 +76,9 @@ test('status --json: parses with {root, repo, version, stages, failed, resume}',
   assert.ok(typeof out.repo === 'string');
   assert.deepEqual(out.failed, []);
   assert.equal(out.resume, null);
-  assert.equal(out.stages.length, 5);
+  assert.equal(out.stages.length, 6);
   const byStage = Object.fromEntries(out.stages.map((s) => [s.stage, s]));
-  for (const stage of ['detect', 'verify', 'map', 'match', 'tour']) {
+  for (const stage of ['detect', 'provision', 'verify', 'map', 'match', 'tour']) {
     assert.equal(byStage[stage].status, 'ok', `${stage} must be ok`);
     assert.equal(typeof byStage[stage].ms, 'number');
     assert.match(byStage[stage].at, /^\d{4}-\d{2}-\d{2}T/);

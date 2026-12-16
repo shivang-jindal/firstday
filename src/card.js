@@ -26,6 +26,19 @@ export function formatCard(report, cliInfo = {}) {
   out.push(`${head} · ${report.root}`);
   out.push('');
 
+  // Provision ---------------------------------------------------------------
+  const prov = report.state?.stages?.provision;
+  if (prov) {
+    let provVal;
+    if (prov.status === 'failed') provVal = `❌ failed (${prov.requested ?? 'auto'})`;
+    else if (prov.status === 'skipped') {
+      provVal = `skipped (${prov.skipped}) · would try ${(prov.planned ?? []).join(' → ') || 'local'}`;
+    } else {
+      provVal = `${prov.strategy}${prov.strategy === 'local' ? ' (host toolchain)' : ''}${prov.skipped === 'resumed' ? ' (resumed)' : ''}`;
+    }
+    out.push(rail('provision', provVal));
+  }
+
   // Environment -------------------------------------------------------------
   const v = report.verify;
   let envVal;

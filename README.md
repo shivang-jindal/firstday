@@ -167,15 +167,16 @@ node src/cli.js <path> --json   # machine-readable report
 node src/cli.js <path> --resume # skip stages recorded ok; rerun the failed one
 node src/cli.js <path> --issue 42        # skip matching; use issue 42
 node src/cli.js <path> --no-tour        # no tour stage, no TOUR.md
+node src/cli.js <path> --apply --provision local  # force the host toolchain
 node src/cli.js <path> --apply --editor vscode   # open the editor when ready
 node src/cli.js status <path>   # read-only stage table for a previous run
 node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
-node --test test/               # 167 tests
+node --test test/               # 185 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 167 passing tests:**
+**Shipped, covered by 185 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),
@@ -220,8 +221,14 @@ node --test test/               # 167 tests
   inventing metadata; `--no-tour` removes the tour stage and `TOUR.md`
   entirely; `--editor vscode|cursor|zed|jetbrains|none` opens the editor only
   after a successful `--apply` (a dry-run prints the exact command instead)
+- **Provision ladder**: `--provision auto|devcontainer|nix|mise|asdf|local`
+  probes each rung with a read-only `--version`, prepares the first that works
+  (`devcontainer up`, `nix develop`, `mise/asdf install`) and runs install +
+  tests *inside* it; a dry-run only reports the planned ladder, a failed rung
+  falls through in auto mode but is fatal when explicitly requested, and the
+  chosen strategy is persisted so `--resume` reconstructs the environment
 
 **Deferred (v1+, documented, not silently dropped):** the mutation half (fresh
 clone/worktree, branch + scaffold + first commit), the `adapters`/`onboard`
-subcommands, and LLM tour narration (v0 is fully
-deterministic and model-optional).
+subcommands, the codespace rung (it creates remote, billable resources), and
+LLM tour narration (v0 is fully deterministic and model-optional).
