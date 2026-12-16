@@ -1,4 +1,4 @@
-# firstday — clone to first merged PR in 60 seconds
+﻿# firstday â€” clone to first merged PR in 60 seconds
 
 [![ci](https://github.com/shivang-jindal/firstday/actions/workflows/ci.yml/badge.svg)](https://github.com/shivang-jindal/firstday/actions/workflows/ci.yml)
 
@@ -6,13 +6,13 @@
   branch ready, failing test written, draft PR opened.
 > Bundles `ctxc` + `issue-radar` + `dxlint` + `snipci` into the moment that actually matters.
 
-**Archetype:** CLI (`npx firstday owner/repo`) · **Buzz:** 🔥🔥🔥 · **Overpowered:** 💊💊💊💊💊
+**Archetype:** CLI (`npx @nexhigh/firstday owner/repo`) Â· **Buzz:** ðŸ”¥ðŸ”¥ðŸ”¥ Â· **Overpowered:** ðŸ’ŠðŸ’ŠðŸ’ŠðŸ’ŠðŸ’Š
 
 ---
 
 ## Install
 
-Requires Node.js >= 20. Zero dependencies — nothing to install besides this package.
+Requires Node.js >= 20. Zero dependencies â€” nothing to install besides this package.
 
 ```bash snipci="skip reason=install"
 npm install -g @shivang-jindal/firstday    # or: npx @shivang-jindal/firstday --help (no install)
@@ -30,10 +30,10 @@ node src/cli.js <path>
 The single most expensive moment in open source is **day one.** The funnel:
 
 ```
-lands on repo → reads README → clones → dev env breaks → gives up     (~40%)
-              → env works → picks an impossible issue → stalls        (~30%)
-              → opens a PR → doesn't know conventions → rejected/quiet (~20%)
-              → merged 🎉                                              (…the rest)
+lands on repo â†’ reads README â†’ clones â†’ dev env breaks â†’ gives up     (~40%)
+              â†’ env works â†’ picks an impossible issue â†’ stalls        (~30%)
+              â†’ opens a PR â†’ doesn't know conventions â†’ rejected/quiet (~20%)
+              â†’ merged ðŸŽ‰                                              (â€¦the rest)
 ```
 
 Every OSS program on earth is trying to fix this with *more documentation.*
@@ -45,15 +45,15 @@ there. Nobody solved "okay, but what do I *do* now?"
 ## The idea
 
 ```bash
-$ npx firstday vercel/next.js
-  ── environment ────────────────────────────── ✅ node 22 + pnpm, 38s
-  ── map ────────────────────────────────────── ctxc · 6 hotspots loaded
-  ── your issue ─────────────────────────────── #61234 ★0.87 (issue-radar)
-  ── tour ───────────────────────────────────── "route handler resolution"
-       src/server/render.tsx → … → the 4 files you'll touch
-  ── branch ─────────────────────────────────── fix/route-handler-docs
-  ── failing test ───────────────────────────── test/docs/routes.test.ts (red)
-  ── conventions ────────────────────────────── commit: conventional · tests: vitest
+$ npx @nexhigh/firstday vercel/next.js
+  â”€â”€ environment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ âœ… node 22 + pnpm, 38s
+  â”€â”€ map â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ ctxc Â· 6 hotspots loaded
+  â”€â”€ your issue â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ #61234 â˜…0.87 (issue-radar)
+  â”€â”€ tour â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ "route handler resolution"
+       src/server/render.tsx â†’ â€¦ â†’ the 4 files you'll touch
+  â”€â”€ branch â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ fix/route-handler-docs
+  â”€â”€ failing test â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ test/docs/routes.test.ts (red)
+  â”€â”€ conventions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ commit: conventional Â· tests: vitest
 
   Ready. Open your editor?  [y/N]
 ```
@@ -70,7 +70,7 @@ longer "a repo I might contribute to," it's "my PR in progress."
 - **It's the product version of three primitives.** `ctxc` gives the map,
   `issue-radar` gives the match, `snipci` guarantees the quickstart works. Each
   primitive is useful alone; together they're a demo nobody forgets.
-- **Demo-ability is insane.** A 30-second terminal GIF of "npx firstday <repo>"
+- **Demo-ability is insane.** A 30-second terminal GIF of "npx @nexhigh/firstday <repo>"
   going from nothing to a red test is the most shareable dev-tool clip possible.
 - **Framing for maintainers:** "your project's contributor conversion rate" is a
   metric they've never had and instantly want.
@@ -83,11 +83,11 @@ contributors. Hacktoberfest programs, university clubs, company OSS programs.
 
 ## Features
 
-**v0 (weekend):** detect toolchain → build devcontainer or use local → run tests
-until green → print "first good issue" from a static list.
-**v1:** `ctxc` integration for the tour · `issue-radar` for matching · failing-
-test skeleton generation · branch + conventional-commit setup · draft PR with
-repo's own template · `--codespace` fallback.
+**v0 (weekend):** detect toolchain â†’ build devcontainer or use local â†’ run tests
+until green â†’ print "first good issue" from a static list.
+**v1:** `ctxc` integration for the tour Â· `issue-radar` for matching Â· failing-
+test skeleton generation Â· branch + conventional-commit setup Â· draft PR with
+repo's own template Â· `--codespace` fallback.
 **v2:** interactive walkthrough ("explain this function to me" wired to `.ctx/`),
 post-merge celebration + credit graph, maintainer dashboard (how many firstdays
 completed, conversion to merged), `firstday onboard` for companies' own repos.
@@ -96,34 +96,34 @@ completed, conversion to merged), `firstday onboard` for companies' own repos.
 
 ```
 firstday CLI
- ├─ detect      toolchain fingerprints → devcontainer / mise / codespace
- ├─ provision   docker · podman · gh codespace · local
- ├─ map         ctxc build  → .ctx/MAP.md + symbols.db
- ├─ match       issue-radar → issue + fingerprint score
- ├─ tour        .ctx + issue diff → call-path narrative (4-8 files)
- ├─ scaffold    branch · failing test from issue repro · commit-msg hook
- └─ open        draft PR w/ repo template · links to tour + test
+ â”œâ”€ detect      toolchain fingerprints â†’ devcontainer / mise / codespace
+ â”œâ”€ provision   docker Â· podman Â· gh codespace Â· local
+ â”œâ”€ map         ctxc build  â†’ .ctx/MAP.md + symbols.db
+ â”œâ”€ match       issue-radar â†’ issue + fingerprint score
+ â”œâ”€ tour        .ctx + issue diff â†’ call-path narrative (4-8 files)
+ â”œâ”€ scaffold    branch Â· failing test from issue repro Â· commit-msg hook
+ â””â”€ open        draft PR w/ repo template Â· links to tour + test
 ```
 
-Everything is deterministic except the tour text. Keep the model *optional* —
+Everything is deterministic except the tour text. Keep the model *optional* â€”
 the tour degrades to a file list if no API key.
 
 ## Growth loop
 
-1. **The GIF.** `npx firstday <famous-repo>` → Twitter/HN/Reddit. This is 80% of
+1. **The GIF.** `npx @nexhigh/firstday <famous-repo>` â†’ Twitter/HN/Reddit. This is 80% of
    the launch.
 2. **Maintainer embed:** a `Try it` button on the repo homepage and in
-   CONTRIBUTING: `npx firstday .`. One line of copy for them to add.
+   CONTRIBUTING: `npx @nexhigh/firstday .`. One line of copy for them to add.
 3. **Education market:** bootcamps and university clubs run entire classes off
    it. Sticky, annual, and extremely loyal.
-4. **Data flywheel:** completed firstdays → merged-PR outcomes → better matching
-   (shared, anonymized, opt-in) → higher conversion → more embeds.
+4. **Data flywheel:** completed firstdays â†’ merged-PR outcomes â†’ better matching
+   (shared, anonymized, opt-in) â†’ higher conversion â†’ more embeds.
 
 ## Competitors & wedge
 
 | Existing | Gap you exploit |
 |----------|-----------------|
-| Gitpod / Codespaces / devcontainers | Environment only — "now what?" |
+| Gitpod / Codespaces / devcontainers | Environment only â€” "now what?" |
 | `good first issue` lists | Discovery only, no environment |
 | CONTRIBUTING.md | Static docs; people don't read walls of text |
 | AI coding agents | Start from zero context, no repo conventions, no matched issue |
