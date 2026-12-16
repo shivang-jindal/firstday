@@ -11,6 +11,7 @@ import { buildTour } from './tour.js';
 import { createState, loadState, record, recordFailure, recordSkipped, saveState, shouldSkip } from './state.js';
 import { createConfinedWriter } from './fsx.js';
 import { plannedLadder, provision, wrapFor } from './provision.js';
+import { scaffold } from './scaffold.js';
 
 export const EXIT = {
   READY: 0,
@@ -21,7 +22,7 @@ export const EXIT = {
 
 /**
  * run(root, flags, deps) -> report
- * flags = { dryRun, apply, resume, json, noVerify, timeoutMs }
+ * flags = { dryRun, apply, resume, json, noVerify, timeoutMs, scaffold, noPr }
  * deps  = { exec, now, env, ctxcCli, radarCli, dxlintCli }
  */
 export async function run(root, flags = {}, deps = {}) {
@@ -52,6 +53,7 @@ export async function run(root, flags = {}, deps = {}) {
   let mapResult = null;
   let matchResult = null;
   let tourResult = null;
+  let scaffoldResult = null;
   let dxResult = null;
 
   // --- stage 1: detect ------------------------------------------------------
@@ -260,7 +262,65 @@ export async function run(root, flags = {}, deps = {}) {
     }
   }
 
-  // --- stage 6: dx (advisory, never fails the run) ---------------------------
+  // --- stage 6: scaffold (opt-in mutation half, SPEC §5) --------------------
+  // Only with --scaffold: branch · failing test · hooks · draft PR. A dry-run
+  // executes read-only probes only and records the exact commands it would
+  // run; --apply performs them through the injected exec.
+  if (flags.scaffold) {
+    if (shouldSkip(prev, 'scaffold')) {
+      scaffoldResult = prev.stages.scaffold.result ?? null;
+      state.stages.scaffold = { ...prev.stages.scaffold, skipped: 'resumed' };
+    } else {
+      const t0 = now();
+      scaffoldResult = await scaffold(root, {
+        plan,
+        map: mapResult,
+        match: matchResult,
+        tour: tourResult,
+        exec,
+        timeoutMs,
+        env,
+        dryRun: !apply,
+        noPr: Boolean(flags.noPr),
+      });
+      if (!scaffoldResult.ok) {
+        recordFailure(state, 'scaffold', {
+          error: scaffoldResult.error,
+          branch: scaffoldResult.branch,
+          rolledBack: scaffoldResult.rolledBack,
+          output: scaffoldResult.testOutput,
+          result: scaffoldResult,
+        }, { now, startedAt: t0 });
+        failure.stage = 'scaffold';
+        failure.message = scaffoldResult.error;
+        failure.output = scaffoldResult.testOutput;
+        return finish();
+      }
+      if (apply) {
+        record(state, 'scaffold', {
+          branch: scaffoldResult.branch,
+          base: scaffoldResult.base,
+          testFile: scaffoldResult.testFile,
+          red: scaffoldResult.red,
+          hooks: scaffoldResult.hooks.installed,
+          pr: scaffoldResult.pr?.created ?? false,
+          patch: scaffoldResult.pr?.patch ?? null,
+          result: scaffoldResult,
+        }, { now, startedAt: t0 });
+      } else {
+        recordSkipped(state, 'scaffold', {
+          skipped: scaffoldResult.skipped ?? 'dry-run',
+          branch: scaffoldResult.branch,
+          testFile: scaffoldResult.testFile,
+          planned: scaffoldResult.commands,
+          result: scaffoldResult,
+        }, { now, startedAt: t0 });
+      }
+      for (const w of scaffoldResult.warnings) warnings.push(w);
+    }
+  }
+
+  // --- stage 7: dx (advisory, never fails the run) ---------------------------
   // dxlint is a read-only contributor-experience linter; its findings enrich
   // the card but must never block onboarding or change the exit code.
   if (shouldSkip(prev, 'dx')) {
@@ -323,6 +383,7 @@ export async function run(root, flags = {}, deps = {}) {
       map: mapResult,
       match: matchResult,
       tour: tourResult,
+      scaffold: scaffoldResult,
       dx: dxResult,
       tourSkipped: Boolean(flags.noTour),
       warnings,
@@ -355,6 +416,11 @@ export async function persist(report) {
       repoSize: report.plan.repoSize,
     });
     report.written.push('.firstday/plan.json');
+  }
+  // Scaffold artifacts (PR body, patch) were written by the scaffold stage
+  // itself; report them in the same written list.
+  for (const file of report.scaffold?.files ?? []) {
+    if (!report.written.includes(file)) report.written.push(file);
   }
   return report;
 }

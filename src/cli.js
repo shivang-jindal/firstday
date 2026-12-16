@@ -35,15 +35,19 @@ Options:
                   (default auto; a dry-run never executes a rung)
   --issue <n>     skip matching; treat issue n as the candidate
   --no-tour       skip tour generation (no TOUR.md, no tour stage)
+  --scaffold      branch + failing test + hooks (+ draft PR) on --apply;
+                  a dry-run lists the exact commands and changes nothing
+  --no-pr         with --scaffold: never create a PR or a patch
   --editor <name> open the editor after a successful --apply
                   (vscode|cursor|zed|jetbrains|none)
   --timeout <s>   per-stage timeout budget in seconds (default 600)
   -h, --help      show this help
   -v, --version   print version
 
-Stages: detect → verify → map → match → tour → dx.
+Stages: detect → verify → map → match → tour → [scaffold] → dx.
 firstday only ever writes inside <path>/.firstday/, and only with --apply.
-It never touches git branches, remotes, or your working tree.
+--scaffold is the one opt-in mutation: it creates a branch, the failing test
+and hooks in the target repo, and pushes only to your fork (never force).
 
 Exit codes:
   0  ready (green tests, tour in hand)
@@ -60,6 +64,8 @@ function parseArgs(argv) {
     json: false,
     noVerify: false,
     noTour: false,
+    scaffold: false,
+    noPr: false,
     issue: null,
     editor: null,
     provision: 'auto',
@@ -78,6 +84,8 @@ function parseArgs(argv) {
     else if (a === '--json') flags.json = true;
     else if (a === '--no-verify') flags.noVerify = true;
     else if (a === '--no-tour') flags.noTour = true;
+    else if (a === '--scaffold') flags.scaffold = true;
+    else if (a === '--no-pr') flags.noPr = true;
     else if (a === '--provision') {
       const v = argv[++i];
       if (!STRATEGIES.includes(v)) {
@@ -216,6 +224,7 @@ function serialize(report) {
       ? { source: report.match.source, issue: report.match.issue, note: report.match.note }
       : null,
     tour: report.tour ? { steps: report.tour.steps, touched: report.tour.touched, via: report.tour.via } : null,
+    scaffold: report.scaffold ?? null,
     dx: report.dx ?? null,
     tourSkipped: report.tourSkipped ?? false,
     editor: report.editor ?? null,
@@ -225,7 +234,7 @@ function serialize(report) {
   };
 }
 
-const STAGE_ORDER = ['detect', 'provision', 'verify', 'map', 'match', 'tour', 'dx'];
+const STAGE_ORDER = ['detect', 'provision', 'verify', 'map', 'match', 'tour', 'scaffold', 'dx'];
 
 function fmtMs(ms) {
   if (ms == null) return '—';

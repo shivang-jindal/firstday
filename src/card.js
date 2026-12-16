@@ -82,6 +82,17 @@ export function formatCard(report, cliInfo = {}) {
   }
   out.push(rail('tour', tourVal));
 
+  // Scaffold ----------------------------------------------------------------
+  const sc = report.scaffold;
+  if (sc) {
+    let val;
+    if (sc.skipped) val = `skipped (${sc.skipped})`;
+    else if (!sc.ok) val = `❌ ${sc.error}`;
+    else if (sc.dryRun) val = `planned · branch ${sc.branch} · test ${sc.testFile}`;
+    else val = `branch ${sc.branch} · test ${sc.testFile} (${sc.red ? 'red ✓' : 'NOT red ⚠'})`;
+    out.push(rail('scaffold', val));
+  }
+
   // Contributor experience (dxlint) ------------------------------------------
   if (report.dx) {
     const dx = report.dx;
@@ -125,6 +136,26 @@ export function formatCard(report, cliInfo = {}) {
       i += 1;
     }
     out.push('');
+  }
+
+  // Scaffold detail ---------------------------------------------------------
+  if (sc && !sc.skipped && sc.ok) {
+    if (sc.dryRun) {
+      out.push('Scaffold plan (dry-run — nothing executed):');
+      sc.commands.forEach((c, i) => out.push(`  ${i + 1}. ${c}`));
+      if (sc.pr?.reason) out.push(`  PR will fall back to a patch: ${sc.pr.reason}`);
+      out.push('');
+    } else {
+      out.push(`Scaffold: branch ${sc.branch} (from ${sc.base})`);
+      if (sc.commit) out.push(`  · commit ${sc.commit.sha ?? '?'} "${sc.commit.message}"`);
+      out.push(`  · failing test ${sc.testFile}${sc.red ? ' (red, as intended)' : ' (NOT red)'}`);
+      if (sc.hooks.installed) out.push(`  · commit-msg hook installed (${sc.hooks.path})`);
+      else if (sc.hooks.reason) out.push(`  · hook skipped: ${sc.hooks.reason}`);
+      if (sc.pr?.created) out.push(`  · draft PR: ${sc.pr.url ?? 'created'}`);
+      else if (sc.pr?.patch) out.push(`  · draft PR not created (${sc.pr.reason}) → ${sc.pr.patch} + ${sc.pr.bodyFile}`);
+      else if (sc.pr) out.push(`  · draft PR not created (${sc.pr.reason})`);
+      out.push('');
+    }
   }
 
   // Contributor experience detail -------------------------------------------
