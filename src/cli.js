@@ -13,6 +13,7 @@ import { loadState } from './state.js';
 import { defaultCacheDir, resolveTarget } from './target.js';
 import { EDITOR_NAMES, editorCommand, openEditor } from './editor.js';
 import { STRATEGIES } from './provision.js';
+import { adapterDetection, adapterMatrix, formatAdapters } from './adapters.js';
 
 const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 
@@ -20,6 +21,7 @@ Usage:
   firstday <path|owner/repo|github-url> [options]
   firstday status <path> [--json]   show a previous run's stage table (read-only)
   firstday clean <path> [--json]    remove <path>/.firstday (only what --apply wrote)
+  firstday adapters [path] [--json] list supported toolchains + detection confidence
 
 Remote inputs are cloned into ~/.cache/firstday/repos/<owner>/<repo>
 (override with FIRSTDAY_CACHE_DIR); an existing clone is reused, and your own
@@ -140,6 +142,9 @@ export async function main(argv, deps = {}) {
   }
   if (positional[0] === 'clean') {
     return cmdClean(positional.slice(1), flags, { write, writeErr });
+  }
+  if (positional[0] === 'adapters') {
+    return cmdAdapters(positional.slice(1), flags, { write, writeErr });
   }
   if (positional.length === 0) {
     writeErr('firstday: missing <path>\nTry "firstday --help".\n');
@@ -347,6 +352,35 @@ async function cmdClean(positional, flags, io) {
     return EXIT.READY;
   }
   io.write(existed ? `removed ${target}\n` : `nothing to remove — ${target} does not exist\n`);
+  return EXIT.READY;
+}
+
+/**
+ * `adapters [path]` — the supported toolchain adapters and, for a path, their
+ * live detection confidence. Read-only: detection never writes.
+ */
+async function cmdAdapters(positional, flags, io) {
+  if (positional.length > 1) {
+    io.writeErr(`firstday: unexpected extra argument: ${positional[1]}\nTry "firstday --help".\n`);
+    return EXIT.USAGE;
+  }
+  const input = positional[0] ?? null;
+  let root = null;
+  if (input) {
+    root = path.resolve(input);
+    const st = await statOrNull(root);
+    if (!st || !st.isDirectory()) {
+      io.writeErr(`firstday: not a directory: ${root}\n`);
+      return EXIT.USAGE;
+    }
+  }
+  if (root) {
+    const detection = await adapterDetection(root);
+    io.write(flags.json ? `${JSON.stringify(detection, null, 2)}\n` : formatAdapters(detection.adapters, { root }));
+  } else {
+    const matrix = adapterMatrix();
+    io.write(flags.json ? `${JSON.stringify({ adapters: matrix }, null, 2)}\n` : formatAdapters(matrix));
+  }
   return EXIT.READY;
 }
 
