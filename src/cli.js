@@ -14,6 +14,7 @@ import { defaultCacheDir, resolveTarget } from './target.js';
 import { EDITOR_NAMES, editorCommand, openEditor } from './editor.js';
 import { STRATEGIES } from './provision.js';
 import { adapterDetection, adapterMatrix, formatAdapters } from './adapters.js';
+import { onboardCommand } from './onboard.js';
 
 const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 
@@ -22,6 +23,8 @@ Usage:
   firstday status <path> [--json]   show a previous run's stage table (read-only)
   firstday clean <path> [--json]    remove <path>/.firstday (only what --apply wrote)
   firstday adapters [path] [--json] list supported toolchains + detection confidence
+  firstday onboard [path|--repo <r>] [--apply] [--json]
+                                   generate ONBOARDING.md for a repo (maintainer)
 
 Remote inputs are cloned into ~/.cache/firstday/repos/<owner>/<repo>
 (override with FIRSTDAY_CACHE_DIR); an existing clone is reused, and your own
@@ -68,6 +71,7 @@ function parseArgs(argv) {
     noTour: false,
     scaffold: false,
     noPr: false,
+    repo: null,
     issue: null,
     editor: null,
     provision: 'auto',
@@ -88,7 +92,11 @@ function parseArgs(argv) {
     else if (a === '--no-tour') flags.noTour = true;
     else if (a === '--scaffold') flags.scaffold = true;
     else if (a === '--no-pr') flags.noPr = true;
-    else if (a === '--provision') {
+    else if (a === '--repo') {
+      const v = argv[++i];
+      if (!v || v.startsWith('-')) return { error: '--repo requires a path or owner/repo' };
+      flags.repo = v;
+    } else if (a === '--provision') {
       const v = argv[++i];
       if (!STRATEGIES.includes(v)) {
         return { error: `--provision must be one of: ${STRATEGIES.join(', ')}` };
@@ -146,12 +154,25 @@ export async function main(argv, deps = {}) {
   if (positional[0] === 'adapters') {
     return cmdAdapters(positional.slice(1), flags, { write, writeErr });
   }
+  if (positional[0] === 'onboard') {
+    const env = deps.env ?? process.env;
+    return onboardCommand(positional.slice(1), flags, { write, writeErr }, {
+      exec: deps.exec ?? createRunner(),
+      env,
+      cacheDir: deps.cacheDir ?? defaultCacheDir(env),
+      now: deps.now,
+    });
+  }
   if (positional.length === 0) {
     writeErr('firstday: missing <path>\nTry "firstday --help".\n');
     return EXIT.USAGE;
   }
   if (positional.length > 1) {
     writeErr(`firstday: unexpected extra argument: ${positional[1]}\nTry "firstday --help".\n`);
+    return EXIT.USAGE;
+  }
+  if (flags.repo) {
+    writeErr('firstday: --repo is only valid with "firstday onboard"\nTry "firstday --help".\n');
     return EXIT.USAGE;
   }
 
