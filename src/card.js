@@ -55,14 +55,16 @@ export function formatCard(report, cliInfo = {}) {
   else if (mt.issue) {
     const num = mt.issue.number != null ? `#${mt.issue.number} ` : '';
     const score = mt.issue.score != null ? ` ★${Number(mt.issue.score).toFixed(2)}` : '';
-    issueVal = `${num}${truncate(mt.issue.title ?? '(untitled)', 28)}${score} (${mt.source})`;
+    const title = mt.issue.title ?? (mt.source === 'requested' ? 'requested' : '(untitled)');
+    issueVal = `${num}${truncate(title, 28)}${score} (${mt.source})`;
   } else issueVal = 'none found (honest none)';
   out.push(rail('your issue', issueVal));
 
   // Tour --------------------------------------------------------------------
   const t = report.tour;
   let tourVal = '—';
-  if (t) {
+  if (report.tourSkipped) tourVal = 'skipped (--no-tour)';
+  else if (t) {
     tourVal = `"${truncate(t.title, 24)}" · ${t.steps.length} files via ${t.via}`;
   }
   out.push(rail('tour', tourVal));
@@ -121,6 +123,13 @@ export function formatCard(report, cliInfo = {}) {
 
   // Next steps --------------------------------------------------------------
   out.push('Next steps:');
+  if (report.editor) {
+    const e = report.editor;
+    if (e.opened) out.push(`  · opened ${e.name}: ${e.command}`);
+    else if (e.command) out.push(`  · would open ${e.name}: ${e.command}${e.skipped ? ` (${e.skipped})` : ''}`);
+    else out.push('  · editor: none requested');
+    if (e.error) out.push(`  · editor ${e.name} failed: ${e.error}`);
+  }
   if (report.remote) {
     out.push(`  · repo ${report.remote.slug} ${report.remote.reused ? 'reused from' : 'cloned into'} the managed cache at ${report.root}`);
     out.push('  · your own checkout was never touched; the clone is firstday-owned');

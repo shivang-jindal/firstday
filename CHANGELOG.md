@@ -6,6 +6,7 @@ All notable changes to `firstday` are documented here. Format: Keep a Changelog;
 
 ### Added
 
+- Flags: `--issue <n>` (skip matching, use the requested issue), `--no-tour` (skip tour generation and `TOUR.md`), and `--editor vscode|cursor|zed|jetbrains|none` (open the editor after a successful `--apply`; a dry-run only prints the command).
 - Remote repo input: `firstday owner/repo`, `https://github.com/owner/repo` and `git@github.com:owner/repo.git` clone into `~/.cache/firstday/repos/<owner>/<repo>` (`FIRSTDAY_CACHE_DIR` overrides) and reuse an existing clone; a local directory always wins, and the user's own checkout is never touched.
 - `firstday clean <path> [--json]`: removes exactly what `--apply` created (`<path>/.firstday/`), the inverse of creation per SPEC §6. Reports whether anything was removed.
 - Native test-runner detection: `go test ./...` when `go.mod` is present and `cargo test` when `Cargo.toml` is present (both high confidence, after a package.json script or Makefile target). Python gets `python -m pytest` only when pytest is actually configured (pytest.ini, conftest.py or `[tool.pytest]`) - a bare pyproject is not evidence.

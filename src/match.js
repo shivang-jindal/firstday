@@ -120,7 +120,24 @@ async function gitRemoteSlug(root, exec, timeoutMs) {
  * }
  */
 export async function match(root, opts = {}) {
-  const { radarCli = null, exec = null, timeoutMs = 120_000, env = {} } = opts;
+  const { radarCli = null, exec = null, timeoutMs = 120_000, env = {}, issue: requested = null } = opts;
+
+  // --issue: the user already picked; matching is skipped entirely. No title
+  // is invented - the record carries only what the user gave us.
+  if (requested != null) {
+    return {
+      source: 'requested',
+      issue: {
+        number: requested,
+        title: null,
+        url: null,
+        score: null,
+        reasons: [`requested with --issue ${requested} (matching skipped)`],
+      },
+      candidates: [],
+      note: `issue #${requested} requested via --issue; matching skipped`,
+    };
+  }
 
   if (radarCli && exec) {
     const slug = await gitRemoteSlug(root, exec, timeoutMs);

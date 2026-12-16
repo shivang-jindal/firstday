@@ -52,6 +52,10 @@ existing clone is reused; a local directory always takes precedence over
 remote parsing. All later stages see a plain directory, so the user's own
 checkout is never touched.
 
+`--issue` skips matching (no issue metadata is invented), `--no-tour` removes
+the tour stage, and `--editor` only opens after a successful `--apply` — a
+dry-run prints the exact command instead.
+
 ## 3. Pipeline
 
 ```

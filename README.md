@@ -165,14 +165,17 @@ node src/cli.js owner/repo      # clone into ~/.cache/firstday/repos, then run t
 node src/cli.js <path> --apply  # writes <path>/.firstday/ (state.json, TOUR.md, plan.json)
 node src/cli.js <path> --json   # machine-readable report
 node src/cli.js <path> --resume # skip stages recorded ok; rerun the failed one
+node src/cli.js <path> --issue 42        # skip matching; use issue 42
+node src/cli.js <path> --no-tour        # no tour stage, no TOUR.md
+node src/cli.js <path> --apply --editor vscode   # open the editor when ready
 node src/cli.js status <path>   # read-only stage table for a previous run
 node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
-node --test test/               # 157 tests
+node --test test/               # 167 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 157 passing tests:**
+**Shipped, covered by 167 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),
@@ -213,6 +216,10 @@ node --test test/               # 157 tests
   cloned into a managed cache with `git clone --depth 1`; an existing clone is
   reused, a non-clone cache path is refused rather than overwritten, and clone
   failures report git's own stderr
+- **Flags**: `--issue <n>` skips matching and uses the requested issue without
+  inventing metadata; `--no-tour` removes the tour stage and `TOUR.md`
+  entirely; `--editor vscode|cursor|zed|jetbrains|none` opens the editor only
+  after a successful `--apply` (a dry-run prints the exact command instead)
 
 **Deferred (v1+, documented, not silently dropped):** the mutation half (fresh
 clone/worktree, branch + scaffold + first commit), the `adapters`/`onboard`

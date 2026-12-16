@@ -11,6 +11,7 @@ import { resolveSiblingCli } from './map.js';
 import { formatCard } from './card.js';
 import { loadState } from './state.js';
 import { defaultCacheDir, resolveTarget } from './target.js';
+import { EDITOR_NAMES, editorCommand, openEditor } from './editor.js';
 
 const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 
@@ -29,6 +30,10 @@ Options:
   --resume        continue a previous run; ok stages are not redone
   --json          machine-readable output (plan/state/report on stdout)
   --no-verify     skip running tests; the card will say environment UNVERIFIED
+  --issue <n>     skip matching; treat issue n as the candidate
+  --no-tour       skip tour generation (no TOUR.md, no tour stage)
+  --editor <name> open the editor after a successful --apply
+                  (vscode|cursor|zed|jetbrains|none)
   --timeout <s>   per-stage timeout budget in seconds (default 600)
   -h, --help      show this help
   -v, --version   print version
@@ -51,6 +56,9 @@ function parseArgs(argv) {
     resume: false,
     json: false,
     noVerify: false,
+    noTour: false,
+    issue: null,
+    editor: null,
     help: false,
     version: false,
     timeoutMs: 600_000,
@@ -65,7 +73,18 @@ function parseArgs(argv) {
     else if (a === '--resume') flags.resume = true;
     else if (a === '--json') flags.json = true;
     else if (a === '--no-verify') flags.noVerify = true;
-    else if (a === '--timeout') {
+    else if (a === '--no-tour') flags.noTour = true;
+    else if (a === '--issue') {
+      const v = argv[++i];
+      if (!/^\d+$/.test(v ?? '') || Number(v) <= 0) return { error: '--issue requires a positive issue number' };
+      flags.issue = Number(v);
+    } else if (a === '--editor') {
+      const v = argv[++i];
+      if (!EDITOR_NAMES.includes(v)) {
+        return { error: `--editor must be one of: ${EDITOR_NAMES.join(', ')}` };
+      }
+      flags.editor = v;
+    } else if (a === '--timeout') {
       const v = Number(argv[++i]);
       if (!Number.isFinite(v) || v <= 0) return { error: '--timeout requires a positive number of seconds' };
       flags.timeoutMs = v * 1000;
@@ -149,6 +168,21 @@ export async function main(argv, deps = {}) {
     report = await persist(report);
   }
 
+  // Ready stage: open the editor only when it is safe (apply, no failure).
+  // A dry-run reports the command it would run; a failed run opens nothing.
+  if (flags.editor) {
+    report.editor = flags.apply && !report.failure
+      ? await openEditor(flags.editor, root, { exec, timeoutMs: 30_000 })
+      : {
+          name: flags.editor,
+          command: editorCommand(flags.editor, root),
+          opened: false,
+          code: null,
+          error: null,
+          skipped: flags.apply ? 'stage failed' : 'dry-run',
+        };
+  }
+
   if (flags.json) {
     write(`${JSON.stringify(serialize(report), null, 2)}\n`);
     return report.exitCode;
@@ -169,6 +203,8 @@ function serialize(report) {
       ? { source: report.match.source, issue: report.match.issue, note: report.match.note }
       : null,
     tour: report.tour ? { steps: report.tour.steps, touched: report.tour.touched, via: report.tour.via } : null,
+    tourSkipped: report.tourSkipped ?? false,
+    editor: report.editor ?? null,
     warnings: report.warnings,
     failure: report.failure,
     written: report.written,

@@ -151,6 +151,7 @@ export async function run(root, flags = {}, deps = {}) {
     try {
       matchResult = await matchStage(root, {
         radarCli, exec, timeoutMs: Math.min(timeoutMs, 120_000), env,
+        issue: flags.issue ?? null,
       });
       record(state, 'match', {
         issue: matchResult.issue?.number ?? null,
@@ -171,7 +172,10 @@ export async function run(root, flags = {}, deps = {}) {
   }
 
   // --- stage 5: tour --------------------------------------------------------
-  if (shouldSkip(prev, 'tour')) {
+  if (flags.noTour) {
+    // Explicitly requested: no tour stage at all (nothing to resume, and no
+    // TOUR.md is written). The card reports the skip honestly.
+  } else if (shouldSkip(prev, 'tour')) {
     tourResult = prev.stages.tour.result ?? null;
     state.stages.tour = { ...prev.stages.tour, skipped: 'resumed' };
   } else {
@@ -211,6 +215,7 @@ export async function run(root, flags = {}, deps = {}) {
       map: mapResult,
       match: matchResult,
       tour: tourResult,
+      tourSkipped: Boolean(flags.noTour),
       warnings,
       failure: failed ? failure : null,
       written: [],
