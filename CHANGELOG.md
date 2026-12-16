@@ -2,6 +2,17 @@
 
 All notable changes to `firstday` are documented here. Format: Keep a Changelog; versioning: SemVer.
 
+## [Unreleased]
+
+### Added
+
+- `firstday clean <path> [--json]`: removes exactly what `--apply` created (`<path>/.firstday/`), the inverse of creation per SPEC §6. Reports whether anything was removed.
+- Native test-runner detection: `go test ./...` when `go.mod` is present and `cargo test` when `Cargo.toml` is present (both high confidence, after a package.json script or Makefile target). Python gets `python -m pytest` only when pytest is actually configured (pytest.ini, conftest.py or `[tool.pytest]`) - a bare pyproject is not evidence.
+
+### Changed
+
+- A Rust repo without a Makefile/CI test step now verifies with `cargo test` instead of ending UNVERIFIED.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

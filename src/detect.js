@@ -67,13 +67,26 @@ export function parseMakeTestTarget(makefileText) {
   return recipe.length > 0 ? recipe.join(' && ') : null;
 }
 
-export function detectTestCommand({ names, pkg, makefileText, workflowTexts }) {
+export function detectTestCommand({ names, pkg, makefileText, workflowTexts, pyprojectText = '' }) {
   if (pkg?.scripts?.test && pkg.scripts.test !== 'echo "Error: no test specified" && exit 1') {
     return { value: pkg.scripts.test, source: 'package.json scripts.test', confidence: 'high', kind: 'script' };
   }
   if (makefileText) {
     const cmd = parseMakeTestTarget(makefileText);
     if (cmd) return { value: cmd, source: 'Makefile test target', confidence: 'high', kind: 'make' };
+  }
+  // Language-native runners: the ecosystem's canonical command once its
+  // manifest is present. Python is the exception — a bare pyproject is no
+  // evidence pytest is installed, so it needs an explicit pytest config.
+  if (names.has('go.mod')) {
+    return { value: 'go test ./...', source: 'go.mod (canonical go runner)', confidence: 'high', kind: 'native' };
+  }
+  if (names.has('Cargo.toml')) {
+    return { value: 'cargo test', source: 'Cargo.toml (canonical cargo runner)', confidence: 'high', kind: 'native' };
+  }
+  if (names.has('pytest.ini') || names.has('conftest.py') || /\[tool\.pytest/.test(pyprojectText)) {
+    const marker = names.has('pytest.ini') ? 'pytest.ini' : names.has('conftest.py') ? 'conftest.py' : 'pyproject.toml [tool.pytest]';
+    return { value: 'python -m pytest', source: `${marker} (pytest configured)`, confidence: 'high', kind: 'native' };
   }
   for (const { file, text } of workflowTexts) {
     const testRun = text.split(/\r?\n/).find((l) => /run:.*\btest\b/.test(l));
@@ -179,7 +192,7 @@ export async function detect(root) {
     : { value: false, source: 'none', confidence: 'high' };
   const toolVersions = await detectToolVersions(root, names);
   const monorepo = detectMonorepo({ names, pkg });
-  const test = detectTestCommand({ names, pkg, makefileText, workflowTexts });
+  const test = detectTestCommand({ names, pkg, makefileText, workflowTexts, pyprojectText });
   const repoSize = {
     value: { files: files.length, tier: tierFor(files.length) },
     source: 'filesystem census',

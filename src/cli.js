@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // cli.js — firstday v0 CLI. Zero dependencies; Node >= 20; ESM.
 // Exit codes: 0 ready · 1 completed with warnings · 2 usage · 3 stage failure.
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { statOrNull } from './fsx.js';
@@ -15,6 +16,7 @@ const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 Usage:
   firstday <path> [options]
   firstday status <path> [--json]   show a previous run's stage table (read-only)
+  firstday clean <path> [--json]    remove <path>/.firstday (only what --apply wrote)
 
 Options:
   --dry-run       show the plan and handoff card, change nothing (default)
@@ -93,6 +95,9 @@ export async function main(argv, deps = {}) {
   }
   if (positional[0] === 'status') {
     return cmdStatus(positional.slice(1), flags, { write, writeErr });
+  }
+  if (positional[0] === 'clean') {
+    return cmdClean(positional.slice(1), flags, { write, writeErr });
   }
   if (positional.length === 0) {
     writeErr('firstday: missing <path>\nTry "firstday --help".\n');
@@ -238,6 +243,38 @@ async function cmdStatus(positional, flags, io) {
     out.push('all stages ok — nothing to resume');
   }
   io.write(`${out.join('\n')}\n`);
+  return EXIT.READY;
+}
+
+/**
+ * `clean <path>` — remove exactly what firstday created: <path>/.firstday/.
+ * v0 writes nowhere else (state.json, TOUR.md and plan.json all live there),
+ * so this is the exact inverse of --apply (SPEC §6) and never touches the
+ * rest of the working tree.
+ */
+async function cmdClean(positional, flags, io) {
+  if (positional.length === 0) {
+    io.writeErr('firstday: usage: firstday clean <path> [--json]\nTry "firstday --help".\n');
+    return EXIT.USAGE;
+  }
+  if (positional.length > 1) {
+    io.writeErr(`firstday: unexpected extra argument: ${positional[1]}\nTry "firstday --help".\n`);
+    return EXIT.USAGE;
+  }
+  const root = path.resolve(positional[0]);
+  const st = await statOrNull(root);
+  if (!st || !st.isDirectory()) {
+    io.writeErr(`firstday: not a directory: ${root}\n`);
+    return EXIT.USAGE;
+  }
+  const target = path.join(root, '.firstday');
+  const existed = (await statOrNull(target)) !== null;
+  if (existed) await fs.rm(target, { recursive: true, force: true });
+  if (flags.json) {
+    io.write(`${JSON.stringify({ root, path: target, removed: existed }, null, 2)}\n`);
+    return EXIT.READY;
+  }
+  io.write(existed ? `removed ${target}\n` : `nothing to remove — ${target} does not exist\n`);
   return EXIT.READY;
 }
 
