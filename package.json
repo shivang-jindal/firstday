@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "@shivang-jindal/firstday",
   "version": "0.1.0",
-  "description": "clone to first merged PR in 60 seconds — v0: detect, verify, map, match, tour",
+  "description": "clone to first merged PR in 60 seconds â€” v0: detect, verify, map, match, tour",
   "type": "module",
   "bin": {
     "firstday": "./src/cli.js"
@@ -18,7 +18,7 @@
     "good-first-issue",
     "cli"
   ],
-  "license": "Apache-2.0",
+  "license": "MIT",
   "files": [
     "src",
     "README.md",
