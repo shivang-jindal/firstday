@@ -169,14 +169,19 @@ node src/cli.js <path> --issue 42        # skip matching; use issue 42
 node src/cli.js <path> --no-tour        # no tour stage, no TOUR.md
 node src/cli.js <path> --apply --provision local  # force the host toolchain
 node src/cli.js <path> --apply --editor vscode   # open the editor when ready
+node src/cli.js <path> --apply --scaffold        # branch + failing test + hooks (+ draft PR)
+node src/cli.js <path> --scaffold                # dry-run: print the exact commands
+node src/cli.js <path> --apply --scaffold --no-pr  # scaffold without any PR/patch step
+node src/cli.js adapters [path]  # supported toolchains (+ live confidence for a repo)
+node src/cli.js onboard <path>   # print ONBOARDING.md (--apply writes .firstday/ONBOARDING.md)
 node src/cli.js status <path>   # read-only stage table for a previous run
 node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
-node --test test/               # 191 tests
+node --test test/               # 219 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 191 passing tests:**
+**Shipped, covered by 219 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),
@@ -227,8 +232,26 @@ node --test test/               # 191 tests
   tests *inside* it; a dry-run only reports the planned ladder, a failed rung
   falls through in auto mode but is fatal when explicitly requested, and the
   chosen strategy is persisted so `--resume` reconstructs the environment
+- **Scaffold (opt-in)**: `--scaffold` with `--apply` creates a branch named from
+  the repo's own conventions (`fix/<issue>-<slug>`, honoring `feat/` vs `feat-`
+  and the issue number), a failing test skeleton next to the tour's anchor
+  (node:test / vitest / jest / mocha / pytest / go / cargo, mirroring the
+  existing test layout and never overwriting an existing file), and a
+  conventional-commit `commit-msg` hook when the history uses them. The
+  skeleton is actually executed: a green result is a failure and the branch is
+  rolled back - red is the proof. A dirty tree or an existing branch is
+  refused, never reused
+- **Draft PR**: `gh pr create --draft` (with the repo's own PR template in the
+  body) runs only when `gh` is authenticated *and* a fork remote is configured;
+  otherwise firstday writes `.firstday/PR.md` + `.firstday/scaffold.patch` with
+  instructions. It pushes only to your fork, never force-pushes, and a dry-run
+  prints the exact command (`--no-pr` skips the step entirely)
+- **`adapters [path]`**: the supported toolchain/environment adapters, and for
+  a repo their live detection confidence from the same `detect()` the pipeline
+  uses (never a static marketing list)
+- **`onboard [path|--repo r]`**: generates ONBOARDING.md for a repo - toolchain,
+  layout, entry points, where to start, tests, suggested first issues,
+  conventions, workflow. Prints it by default; `--apply` writes exactly
+  `.firstday/ONBOARDING.md`
 
-**Deferred (v1+, documented, not silently dropped):** the mutation half (fresh
-clone/worktree, branch + scaffold + first commit), the `adapters`/`onboard`
-subcommands, the codespace rung (it creates remote, billable resources), and
-LLM tour narration (v0 is fully deterministic and model-optional).
+**Deferred (v1+, documented, not silently dropped):** the codespace rung (it creates remote, billable resources), automatic worktree isolation for `--scaffold` (it runs opt-in in the target checkout and refuses a dirty tree), and LLM tour narration (deterministic and model-optional by design).

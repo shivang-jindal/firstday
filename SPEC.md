@@ -31,6 +31,8 @@ firstday <repo|path>              owner/repo or local path
   --provision docker|codespace|local|auto   (default auto)
   --editor vscode|cursor|zed|jetbrains|none
   --no-tour                       skip narrative generation
+  --scaffold                      branch · failing test · hooks · draft PR (opt-in)
+  --no-pr                         with --scaffold: never create a PR or a patch
   --model <name>|none             tour generation backend (default: env-configured)
   --timeout <s>                   per-stage budget (default 600 total)
   --resume                        continue a previous run
@@ -162,21 +164,35 @@ deterministic.
 
 ## 5. Scaffolding
 
-Everything happens on a **new branch in the fresh clone/worktree**:
+Implemented as an opt-in stage: `--scaffold` (with `--apply` to mutate, a
+dry-run lists the exact commands). It runs on the resolved target: the managed
+clone for remote inputs, or the local checkout when the user explicitly opts in
+(see §6). It refuses a dirty working tree and never reuses or deletes a branch.
 
-1. **Branch name** from repo conventions detected in `ctxc conventions.md`
-   (`feat/…`, `fix/…`, `chore-…`), prefixed with the issue number:
-   `fix/61234-route-handler-docs`.
+Everything happens on a **new branch**:
+
+1. **Branch name** from repo conventions detected from CONTRIBUTING/README
+   examples, existing branches and the commit history (`feat/…`, `fix/…`,
+   `chore-…`, `/` or `-`), prefixed with the issue number:
+   `fix/61234-route-handler-docs`. A numbered issue is always a `fix`.
 2. **Failing test skeleton** generated per language:
    - detect the test framework + naming convention from the existing suite
-   - create the test file adjacent to the code the tour identified
+     (node:test, vitest, jest, mocha, pytest, go test, cargo test)
+   - create the test file adjacent to the code the tour identified, mirroring
+     `src/` under the existing test dir (`test/docs/routes.test.js`); an
+     existing file is never overwritten (a `.firstday` suffix is used instead)
    - seed it with the issue's repro steps as assertions (marked TODO where
      uncertain)
-   - **run it** — it must fail (red is the proof the test targets the bug)
-3. **Hooks/config:** commit-msg hook enforcing conventional commits if the repo
-   uses them; `.vscode` launch config if missing (opt-in).
+   - **run it** with the repo's own test command - it must fail (red is the
+     proof the test targets the bug). A green result is a stage failure and the
+     branch is rolled back; a timeout is never called red.
+3. **Hooks/config:** commit-msg hook enforcing conventional commits when the
+   repo's history uses them (an existing hook is left untouched).
 4. **Draft PR** via `gh pr create --draft` with the repo's own PR template
-   filled: linked issue, tour link, checklist. Skippable with `--no-pr`.
+   filled: linked issue, tour link, checklist. Only when `gh` is authenticated
+   and a fork remote is configured; otherwise `.firstday/PR.md` +
+   `.firstday/scaffold.patch` are written with instructions. Skippable with
+   `--no-pr`.
 5. **Handoff card:**
 
 ```
@@ -189,16 +205,22 @@ Everything happens on a **new branch in the fresh clone/worktree**:
 
 ## 6. Safety rails
 
-- Fresh clone into `~/.cache/firstday/repos/<owner>/<repo>` (or worktree for
-  `firstday <local-path>`); never mutate the user's own working tree.
+- Fresh clone into `~/.cache/firstday/repos/<owner>/<repo>` for remote inputs;
+  the user's own checkout is never touched by the pipeline. The mutation half
+  (`--scaffold`) is opt-in: on a local path it runs in that checkout only when
+  the user explicitly asks, refuses a dirty working tree, and never reuses or
+  deletes an existing branch.
 - Push only to the user's fork if one is detected/configured; otherwise the
   draft PR is prepared as a patch file + instructions (no surprise pushes).
+  Never force-push.
 - Secrets: never read `.env` files; never echo tokens; `gh` auth is used only
   for read + the explicit `--pr` step.
 - Telemetry (opt-in, off by default): stage durations + success booleans only.
   Never repo names, file paths, or code.
-- `firstday clean` removes exactly what was created (clone dir, branch, env
-  container), verified against `.firstday/state.json`.
+- `firstday clean` removes exactly what the pipeline wrote (`<path>/.firstday/`,
+  including the PR body and patch), verified against `.firstday/state.json`.
+  Git mutations made by an explicit `--scaffold` (the branch, its commit, the
+  hook) are intentionally left for the user to review.
 
 ## 7. State file
 
@@ -244,7 +266,9 @@ Everything happens on a **new branch in the fresh clone/worktree**:
 4. **Failure-path tests.** Every stage has a forced-failure fixture asserting
    graceful degradation + resumability.
 5. **Safety tests.** Assert no writes outside the managed clone dir; assert
-   `clean` is exactly inverse of creation.
+   `clean` is exactly inverse of creation. Scaffold tests run git against
+   throwaway repos but always mock `gh` and `git push` - no test may reach a
+   real remote - and assert a dry-run executes zero mutating commands.
 6. **Manual gauntlet (pre-release).** Run against 10 famous repos with fresh
    machines; record actual wall-clock times and publish them. The performance
    table in the README is sourced from this run.
