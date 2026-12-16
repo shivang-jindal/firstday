@@ -161,17 +161,18 @@ Zero runtime dependencies - Node >= 20 only. No `npm install`, no lockfile.
 # run from the firstday directory
 node src/cli.js --help
 node src/cli.js <path>          # dry-run: plan + handoff card, writes nothing
+node src/cli.js owner/repo      # clone into ~/.cache/firstday/repos, then run there
 node src/cli.js <path> --apply  # writes <path>/.firstday/ (state.json, TOUR.md, plan.json)
 node src/cli.js <path> --json   # machine-readable report
 node src/cli.js <path> --resume # skip stages recorded ok; rerun the failed one
 node src/cli.js status <path>   # read-only stage table for a previous run
 node src/cli.js clean <path>    # remove <path>/.firstday (exact inverse of --apply)
-node --test test/               # 146 tests
+node --test test/               # 157 tests
 ```
 
 ## v0 status
 
-**Shipped, covered by 146 passing tests:**
+**Shipped, covered by 157 passing tests:**
 
 - **Detect**: a toolchain matrix from pure filesystem signals - JS package
   manager (multiple lockfiles detected as ambiguous instead of guessed),
@@ -207,8 +208,13 @@ node --test test/               # 146 tests
 - **`clean <path>`**: removes exactly what `--apply` created (`<path>/.firstday/`)
   and nothing else - the inverse property is asserted by tree fingerprints;
   `--json` reports whether anything was removed
+- **Remote input**: `owner/repo` and GitHub URL forms are parsed strictly
+  (GitLab URLs, bare names, extra segments are rejected, never guessed) and
+  cloned into a managed cache with `git clone --depth 1`; an existing clone is
+  reused, a non-clone cache path is refused rather than overwritten, and clone
+  failures report git's own stderr
 
 **Deferred (v1+, documented, not silently dropped):** the mutation half (fresh
 clone/worktree, branch + scaffold + first commit), the `adapters`/`onboard`
-subcommands, LLM tour narration (v0 is fully
-deterministic and model-optional), and remote-repo (URL) input.
+subcommands, and LLM tour narration (v0 is fully
+deterministic and model-optional).

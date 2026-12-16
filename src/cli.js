@@ -10,13 +10,18 @@ import { createRunner } from './runner.js';
 import { resolveSiblingCli } from './map.js';
 import { formatCard } from './card.js';
 import { loadState } from './state.js';
+import { defaultCacheDir, resolveTarget } from './target.js';
 
 const HELP = `firstday — clone to first merged PR in 60 seconds (v0)
 
 Usage:
-  firstday <path> [options]
+  firstday <path|owner/repo|github-url> [options]
   firstday status <path> [--json]   show a previous run's stage table (read-only)
   firstday clean <path> [--json]    remove <path>/.firstday (only what --apply wrote)
+
+Remote inputs are cloned into ~/.cache/firstday/repos/<owner>/<repo>
+(override with FIRSTDAY_CACHE_DIR); an existing clone is reused, and your own
+checkout is never touched. A local directory always wins over remote parsing.
 
 Options:
   --dry-run       show the plan and handoff card, change nothing (default)
@@ -108,12 +113,22 @@ export async function main(argv, deps = {}) {
     return EXIT.USAGE;
   }
 
-  const root = path.resolve(positional[0]);
-  const st = await statOrNull(root);
-  if (!st || !st.isDirectory()) {
-    writeErr(`firstday: not a directory: ${root}\n`);
-    return EXIT.USAGE;
+  const exec = deps.exec ?? createRunner();
+  const env = deps.env ?? process.env;
+
+  // Local path or remote repo: a remote is cloned into the managed cache
+  // first (existing clone reused), so every later stage only ever sees a
+  // directory and the user's own checkout stays untouched.
+  const target = await resolveTarget(positional[0], {
+    exec,
+    cacheDir: deps.cacheDir ?? defaultCacheDir(env),
+    timeoutMs: 120_000,
+  });
+  if (!target.ok) {
+    writeErr(`firstday: ${target.error}\n${target.kind === 'usage' ? 'Try "firstday --help".\n' : ''}`);
+    return target.kind === 'usage' ? EXIT.USAGE : EXIT.STAGE_FAILURE;
   }
+  const root = target.root;
 
   // Integration CLIs: env override > sibling vault project.
   const ctxcCli = deps.ctxcCli ?? process.env.FIRSTDAY_CTXC_CLI ?? await firstExisting([
@@ -123,10 +138,11 @@ export async function main(argv, deps = {}) {
     resolveSiblingCli('issue-radar'),
   ]);
 
-  const exec = deps.exec ?? createRunner();
   const now = deps.now ?? (() => Date.now());
 
-  let report = await run(root, flags, { exec, now, env: deps.env ?? process.env, ctxcCli, radarCli });
+  let report = await run(root, flags, { exec, now, env, ctxcCli, radarCli });
+  report.remote = target.remote;
+  if (target.remote) report.state.repo = target.remote.slug;
   // Persist on failure too: a failed stage is resumable, so the ok stages that
   // ran before it must survive on disk (--resume must not redo them).
   if (flags.apply) {
@@ -146,6 +162,7 @@ function serialize(report) {
     exitCode: report.exitCode,
     mode: report.mode,
     root: report.root,
+    remote: report.remote ?? null,
     needsInput: report.needsInput,
     stages: report.state.stages,
     match: report.match

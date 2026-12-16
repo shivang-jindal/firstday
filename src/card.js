@@ -121,6 +121,10 @@ export function formatCard(report, cliInfo = {}) {
 
   // Next steps --------------------------------------------------------------
   out.push('Next steps:');
+  if (report.remote) {
+    out.push(`  · repo ${report.remote.slug} ${report.remote.reused ? 'reused from' : 'cloned into'} the managed cache at ${report.root}`);
+    out.push('  · your own checkout was never touched; the clone is firstday-owned');
+  }
   if (report.mode === 'apply') {
     if (report.written.length) out.push(`  · written: ${report.written.join(' · ')}`);
     out.push('  · open the files above in order; run the test command; keep it green');

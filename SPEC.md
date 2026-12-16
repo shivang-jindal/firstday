@@ -46,6 +46,12 @@ firstday adapters                 list supported toolchains + detection confiden
 Exit codes: `0` ready · `1` completed with warnings (env up, no issue match) ·
 `2` usage · `3` stage failure (resumable) · `4` unsupported repo.
 
+Remote references (`owner/repo`, GitHub https/ssh URLs) are cloned into
+`~/.cache/firstday/repos/<owner>/<repo>` before the pipeline runs and an
+existing clone is reused; a local directory always takes precedence over
+remote parsing. All later stages see a plain directory, so the user's own
+checkout is never touched.
+
 ## 3. Pipeline
 
 ```
