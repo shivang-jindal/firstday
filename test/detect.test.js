@@ -14,6 +14,7 @@ import {
   detectPythonEnv,
   detectTestCommand,
   parseMakeTestTarget,
+  workflowRunCommands,
 } from '../src/detect.js';
 import { fixturePath, tmpdir } from './helpers.js';
 
@@ -114,6 +115,40 @@ test('detectTestCommand: CI workflow fallback is medium confidence', () => {
     workflowTexts: [{ file: 'ci.yml', text: 'jobs:\n  build:\n    steps:\n      - run: pnpm test\n' }],
   });
   assert.deepEqual(det, { value: 'pnpm test', source: 'CI workflow ci.yml', confidence: 'medium', kind: 'ci' });
+});
+
+test('detectTestCommand: multi-line run blocks are searched for the test command', () => {
+  const text = [
+    'jobs:',
+    '  test:',
+    '    steps:',
+    '      - name: install',
+    '        run: npm ci',
+    '      - name: suite',
+    '        run: |',
+    '          npm ci',
+    '          npm test -- --coverage',
+    '      - name: lint',
+    '        run: >',
+    '          npm run lint',
+    '',
+  ].join('\n');
+  const det = detectTestCommand({ names: set(), pkg: null, makefileText: null, workflowTexts: [{ file: 'ci.yml', text }] });
+  assert.equal(det.value, 'npm test -- --coverage');
+  assert.equal(det.kind, 'ci');
+});
+
+test('workflowRunCommands: inline and block commands in order, never the block marker', () => {
+  const text = [
+    'steps:',
+    '  - run: npm ci',
+    '  - run: |',
+    '      npm run build',
+    '      npm test',
+    '  - run: echo done',
+  ].join('\n');
+  assert.deepEqual(workflowRunCommands(text), ['npm ci', 'npm run build', 'npm test', 'echo done']);
+  assert.deepEqual(workflowRunCommands(''), []);
 });
 
 test('detectTestCommand: no command is low confidence with honest reasons', () => {

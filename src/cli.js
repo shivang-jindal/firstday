@@ -309,6 +309,20 @@ async function cmdStatus(positional, flags, io) {
   });
   const failed = rows.filter((r) => r.status === 'failed').map((r) => r.stage);
   const resumeHint = failed.length > 0 ? `firstday ${root} --resume` : null;
+  // A failed run's most useful data is buried in state.json: what failed, the
+  // exact command that reproduces it, and the tail of its output.
+  let failure = null;
+  if (failed.length > 0) {
+    const stage = failed[0];
+    const rec = state.stages[stage] ?? {};
+    const result = rec.result ?? {};
+    failure = {
+      stage,
+      message: rec.message ?? rec.error ?? result.error ?? null,
+      reproduce: result.reproduce ?? null,
+      output: rec.output ?? result.output ?? null,
+    };
+  }
 
   if (flags.json) {
     io.write(`${JSON.stringify({
@@ -317,6 +331,7 @@ async function cmdStatus(positional, flags, io) {
       version: state.version ?? null,
       stages: rows,
       failed,
+      failure,
       resume: resumeHint,
     }, null, 2)}\n`);
     return EXIT.READY;
@@ -335,6 +350,13 @@ async function cmdStatus(positional, flags, io) {
   if (resumeHint) {
     out.push('');
     out.push(`failed stage(s): ${failed.join(', ')}`);
+    if (failure?.message) out.push(`  message: ${failure.message}`);
+    if (failure?.reproduce) out.push(`  reproduce: ${failure.reproduce}`);
+    if (failure?.output) {
+      const tail = String(failure.output).trim().split('\n').slice(-8);
+      out.push('  output (tail):');
+      for (const l of tail) out.push(`    ${l}`);
+    }
     out.push(`resume with: ${resumeHint}`);
   } else {
     out.push('');

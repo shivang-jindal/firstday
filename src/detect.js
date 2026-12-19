@@ -67,6 +67,38 @@ export function parseMakeTestTarget(makefileText) {
   return recipe.length > 0 ? recipe.join(' && ') : null;
 }
 
+/**
+ * Every command a CI workflow would run, in file order: inline `run: <cmd>`
+ * values and the body of `run: |` / `run: >` block scalars. The block marker
+ * itself is never a command, and a block's body is not misread as YAML keys.
+ */
+export function workflowRunCommands(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const cmds = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s*)(?:-\s+)?run:\s*(.*?)\s*$/.exec(lines[i]);
+    if (!m) continue;
+    const value = m[2];
+    if (/^[|>][-+]?$/.test(value)) {
+      const keyIndent = lines[i].indexOf('run:');
+      while (i + 1 < lines.length) {
+        const next = lines[i + 1];
+        if (next.trim() === '') {
+          i++;
+          continue;
+        }
+        const indent = next.match(/^\s*/)[0].length;
+        if (indent <= keyIndent) break;
+        cmds.push(next.trim());
+        i++;
+      }
+    } else if (value) {
+      cmds.push(value);
+    }
+  }
+  return cmds;
+}
+
 export function detectTestCommand({ names, pkg, makefileText, workflowTexts, pyprojectText = '' }) {
   if (pkg?.scripts?.test && pkg.scripts.test !== 'echo "Error: no test specified" && exit 1') {
     return { value: pkg.scripts.test, source: 'package.json scripts.test', confidence: 'high', kind: 'script' };
@@ -89,10 +121,11 @@ export function detectTestCommand({ names, pkg, makefileText, workflowTexts, pyp
     return { value: 'python -m pytest', source: `${marker} (pytest configured)`, confidence: 'high', kind: 'native' };
   }
   for (const { file, text } of workflowTexts) {
-    const testRun = text.split(/\r?\n/).find((l) => /run:.*\btest\b/.test(l));
+    const testRun = workflowRunCommands(text).find(
+      (cmd) => /\btest\b/.test(cmd) && !/^(npm|yarn|pnpm|bun)\s+(ci|install)\b/.test(cmd),
+    );
     if (testRun) {
-      const cmd = testRun.replace(/^\s*(?:-\s*)?run:\s*/, '').trim();
-      return { value: cmd, source: `CI workflow ${file}`, confidence: 'medium', kind: 'ci' };
+      return { value: testRun, source: `CI workflow ${file}`, confidence: 'medium', kind: 'ci' };
     }
   }
   if (names.has('package.json')) {

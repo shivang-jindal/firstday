@@ -39,9 +39,7 @@ export async function run(root, flags = {}, deps = {}) {
 
   const prev = flags.resume ? await loadState(root) : null;
   const state = prev ?? createState(path.basename(root));
-  if (!prev && flags.resume) {
-    state.resumed = false;
-  }
+  if (flags.resume) state.resumed = prev !== null;
 
   const warnings = [];
   const failure = { stage: null, message: null, reproduce: null, output: null };
@@ -167,6 +165,9 @@ export async function run(root, flags = {}, deps = {}) {
       recordFailure(state, 'verify', {
         tests: verifyResult.status,
         verified: false,
+        message: verifyResult.status === 'timeout'
+          ? `test command timed out (phase: ${verifyResult.phase})`
+          : `${verifyResult.phase ?? 'test'} command failed`,
         result: verifyResult,
       }, { now, startedAt: t0 });
       failure.stage = 'verify';

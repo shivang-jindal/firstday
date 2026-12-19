@@ -147,6 +147,7 @@ test('pipeline: --resume skips ok stages and reruns the failed one', async () =>
   assert.equal(second.failure, null);
   assert.notEqual(second.exitCode, EXIT.STAGE_FAILURE);
   assert.equal(second.state.stages.detect.skipped, 'resumed');
+  assert.equal(second.state.resumed, true, 'a resumed run says so in its state');
   assert.equal(second.state.stages.verify.status, 'ok', 'failed stage reran and is now green');
   assert.equal(second.state.stages.detect.plan.js.value, 'npm', 'plan came from the state file');
   assert.ok(greenExec.calls.length >= 1, 'verify re-executed the test command');

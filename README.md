@@ -212,8 +212,9 @@ node --test test/               # 219 tests
   0 ready / 1 warnings / 2 usage / 3 stage failure
 - **`status <path>`**: a strictly read-only stage table over a previous run's
   `.firstday/state.json` - per-stage status, duration, and timestamp; a failed
-  stage prints the exact `--resume` command; no state at all is an honest
-  exit 3, never a fresh run
+  stage prints its message, the exact reproduce command, the tail of its
+  output (also in `--json` as `failure`), and the `--resume` command; no state
+  at all is an honest exit 3, never a fresh run
 - **`clean <path>`**: removes exactly what `--apply` created (`<path>/.firstday/`)
   and nothing else - the inverse property is asserted by tree fingerprints;
   `--json` reports whether anything was removed

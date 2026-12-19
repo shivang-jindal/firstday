@@ -64,7 +64,7 @@ test('status: --apply then status prints a per-stage table with all stages', asy
   assert.match(r.stdout, /all stages ok — nothing to resume/);
 });
 
-test('status --json: parses with {root, repo, version, stages, failed, resume}', async () => {
+test('status --json: parses with {root, repo, version, stages, failed, failure, resume}', async () => {
   const root = stageFixture('node-match');
   await run([root, '--apply', '--json']);
 
@@ -97,10 +97,19 @@ test('status: a failed stage shows the resume hint and exit stays 0 (reporting o
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.failed, ['verify']);
   assert.equal(out.resume, `firstday ${root} --resume`);
+  // The failure details are the whole point of the status view.
+  assert.equal(out.failure.stage, 'verify');
+  assert.equal(out.failure.message, 'test command failed');
+  assert.match(out.failure.reproduce, /\(in /);
+  assert.match(out.failure.output, /baseline red/);
 
   const human = await run(['status', root]);
   assert.equal(human.code, 0);
   assert.match(human.stdout, /failed stage\(s\): verify/);
+  assert.match(human.stdout, /message: test command failed/);
+  assert.match(human.stdout, /reproduce: /);
+  assert.match(human.stdout, /output \(tail\):/);
+  assert.match(human.stdout, /baseline red/);
   assert.match(human.stdout, new RegExp(`resume with: firstday ${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} --resume`));
   assert.match(human.stdout, /^verify\s+failed\s/m);
 });
