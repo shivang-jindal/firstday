@@ -142,7 +142,7 @@ export async function main(argv, deps = {}) {
     return EXIT.READY;
   }
   if (flags.version) {
-    write('firstday 0.1.0\n');
+    write('firstday 0.2.0\n');
     return EXIT.READY;
   }
   if (positional[0] === 'status') {

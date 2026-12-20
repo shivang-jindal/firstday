@@ -1,6 +1,6 @@
 ﻿{
   "name": "@nexhigh/firstday",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "clone to first merged PR in 60 seconds â€” v0: detect, verify, map, match, tour",
   "type": "module",
   "bin": {

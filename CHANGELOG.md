@@ -4,6 +4,8 @@ All notable changes to `firstday` are documented here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - `firstday status` now surfaces the failure itself, not just the stage table: the failed stage's message, the exact reproduce command, and the tail of its output appear in both the table and `--json` (`failure: {stage, message, reproduce, output}`). A failed run is resumable, and this is the information you need to make it green.

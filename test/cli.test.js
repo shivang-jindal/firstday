@@ -72,7 +72,7 @@ test('cli: --help prints usage and exits 0', async () => {
 test('cli: -v prints the version and exits 0', async () => {
   const r = await run(['-v']);
   assert.equal(r.code, 0);
-  assert.equal(r.stdout, 'firstday 0.1.0\n');
+  assert.equal(r.stdout, 'firstday 0.2.0\n');
 });
 
 test('cli: missing path is a usage error (exit 2)', async () => {
